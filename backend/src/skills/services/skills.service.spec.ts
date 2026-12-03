@@ -27,6 +27,9 @@ function setup(results: unknown[], failCommit = false) {
       'returning',
       'count',
       'orderBy',
+      'select',
+      'whereIn',
+      'groupBy',
     ]) {
       methods[method] = jest.fn(() => builder)
       Object.assign(builder, { [method]: methods[method] })
@@ -35,6 +38,7 @@ function setup(results: unknown[], failCommit = false) {
     return builder
   })
   const knex = Object.assign(db, {
+    raw: jest.fn((sql: string) => sql),
     transaction: jest.fn(async (callback: (trx: Knex.Transaction) => Promise<unknown>) => {
       const result = await callback(db as unknown as Knex.Transaction)
       if (failCommit) throw new Error('commit failed')
@@ -67,6 +71,25 @@ const data = (): CreateSkillProgramDto => ({
 })
 
 describe('SkillsService', () => {
+  it('counts completed and skipped steps in a single aggregate query', async () => {
+    const { service, queries } = setup([
+      [{ id: 'p' }, { id: 'empty' }],
+      [{ program_id: 'p', total_steps: '4', completed_steps: '2' }],
+    ])
+
+    await expect(service.findAll('u', 'active')).resolves.toEqual([
+      { id: 'p', total_steps: 4, completed_steps: 2 },
+      { id: 'empty', total_steps: 0, completed_steps: 0 },
+    ])
+    expect(queries).toHaveLength(2)
+    expect(queries[0].methods.where).toHaveBeenCalledWith({ user_id: 'u' })
+    expect(queries[0].methods.where).toHaveBeenCalledWith('status', 'active')
+    expect(queries[1].methods.whereIn).toHaveBeenCalledWith('program_id', ['p', 'empty'])
+    expect(queries[1].methods.select).toHaveBeenCalledWith(
+      "COUNT(*) FILTER (WHERE status IN ('completed', 'skipped')) AS completed_steps"
+    )
+  })
+
   it('persists programming fields and invalidates only after commit', async () => {
     const { service, queries, invalidateCache } = setup([[{ id: 'p' }], [{ id: 's' }]])
     await service.create('u', data())

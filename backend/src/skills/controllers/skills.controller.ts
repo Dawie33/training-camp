@@ -7,6 +7,7 @@ import {
   CreateSkillProgramDto,
   CreateSkillProgressLogDto,
   GenerateSkillProgramDto,
+  SkillQueryDto,
   UpdateSkillProgramDto,
   UpdateSkillStepDto,
 } from '../dto/skill.dto'
@@ -22,8 +23,8 @@ export class SkillsController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  async findAll(@CurrentUser() user: AuthenticatedUser, @Query('status') status?: string) {
-    return this.service.findAll(user.id, status)
+  async findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: SkillQueryDto) {
+    return this.service.findAll(user.id, query.status)
   }
 
   // Static routes MUST come before :id parameterized routes

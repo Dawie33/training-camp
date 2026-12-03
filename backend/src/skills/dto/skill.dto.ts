@@ -19,6 +19,12 @@ import {
   ValidateNested,
 } from 'class-validator'
 
+export class SkillQueryDto {
+  @IsOptional()
+  @IsIn(['active', 'completed', 'paused', 'abandoned'])
+  status?: 'active' | 'completed' | 'paused' | 'abandoned'
+}
+
 export class GenerateSkillProgramDto {
   @IsString()
   @MinLength(1)
