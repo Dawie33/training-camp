@@ -217,6 +217,8 @@ export function SkillStepCard({
                               if (k === 'time_seconds') return `${v}s`
                               if (k === 'weight_used') return `${v} kg`
                               if (k === 'quality_score') return `${v}/10`
+                              if (k === 'distance_m') return `${v} m`
+                              if (k === 'steps_count') return `${v} pas`
                               return `${v}`
                             }).join(', ')}
                           </span>

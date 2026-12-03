@@ -3,7 +3,7 @@ export type SkillProgramStatus = 'active' | 'completed' | 'paused' | 'abandoned'
 export type SkillStepStatus = 'locked' | 'in_progress' | 'completed' | 'skipped'
 
 export interface ValidationCriteria {
-  type: 'reps' | 'time' | 'weight' | 'quality'
+  type: 'reps' | 'time' | 'weight' | 'quality' | 'distance' | 'steps'
   target: number
   metric: string
   unit: string
