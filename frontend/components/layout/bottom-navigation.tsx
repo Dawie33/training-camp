@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Activity, Calendar, Home, TrendingUp } from 'lucide-react'
+import { Activity, Calendar, Home, TrendingUp, User } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -16,6 +16,7 @@ const mainItems: NavItem[] = [
   { href: '/calendar', label: 'Calendrier', icon: Calendar },
   { href: '/tracking', label: 'Suivi', icon: TrendingUp },
   { href: '/crossfit', label: 'CrossFit', icon: Activity },
+  { href: '/profile', label: 'Profil', icon: User },
 ]
 
 export function BottomNavigation() {
