@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { SkillProgressLog, SkillStep } from '@/domain/entities/skill'
+import { formatSkillPerformanceData } from '@/lib/skill-performance'
 import {
   CheckCircle,
   ChevronDown,
@@ -212,15 +213,7 @@ export function SkillStepCard({
                             {new Date(log.session_date).toLocaleDateString('fr-FR')}
                           </span>
                           <span className="text-sm text-foreground">
-                            {Object.entries(pd).map(([k, v]) => {
-                              if (k === 'reps_achieved') return `${v} reps`
-                              if (k === 'time_seconds') return `${v}s`
-                              if (k === 'weight_used') return `${v} kg`
-                              if (k === 'quality_score') return `${v}/10`
-                              if (k === 'distance_m') return `${v} m`
-                              if (k === 'steps_count') return `${v} pas`
-                              return `${v}`
-                            }).join(', ')}
+                            {formatSkillPerformanceData(pd, step.validation_criteria?.type)}
                           </span>
                           {log.session_notes && (
                             <span className="text-xs text-muted-foreground">— {log.session_notes}</span>
