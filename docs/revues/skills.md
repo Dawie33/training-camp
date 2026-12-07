@@ -18,8 +18,24 @@ le tableau suivant et prévaut sur les anciennes références de lignes et cases
   Les tests couvrent les limites exactes, leur dépassement, les routes invalides
   et le passage d'identifiants valides au service.
 
-Les points A4 et A6 restent à traiter. Les limites de validation et choix produit
-documentés ci-dessous restent applicables.
+- **A4 corrigé** : les critères `distance` et `steps` font désormais partie du
+  contrat frontend. Les saisies du détail et du dashboard utilisent la même
+  correspondance vers `distance_m` et `steps_count` (ainsi que les quatre champs
+  existants). Les graphiques lisent ces champs et conservent la lecture des
+  anciennes valeurs stockées dans `quality_score`, sans migration ni écrasement.
+  Les libellés de saisie et d'historique indiquent mètres et pas.
+- **A6 corrigé** : suppression de la modale WOD inutilisée et de son type ;
+  messages du service accentués ; filtre `status` validé par un DTO ;
+  comptages total et terminé/passé regroupés dans une seule agrégation.
+- **Validation A4/A6** : 66 tests backend réussis, huit suites (skills et
+  `app.module.spec.ts`), quatre tests frontend avec `node --test
+  frontend/lib/skill-performance.test.mts`, lint frontend et typechecks
+  backend/frontend réussis. Les tests couvrent les six correspondances de
+  métriques, les valeurs historiques et nulles, les bornes du filtre de statut
+  et le comptage agrégé. Pas de validation navigateur ni sur PostgreSQL réel.
+
+Les points A1, A2, A4 et A6 sont traités dans le code. Les limites de validation
+et choix produit documentés ci-dessous restent applicables.
 
 ## État des corrections — 17 novembre 2026
 
@@ -46,8 +62,9 @@ sa base ; le rollback PostgreSQL réel et la vérification navigateur restent no
 
 **Choix produit non tranchés** : un seul skill par jour (index existant), politique de replanification
 après pause/abandon/fin, et conservation enrichie du nom d'un programme supprimé dans l'historique du
-calendrier. Aucun index ni règle multi-sport modifiés. Les autres améliorations A1/A2/A4/A6 restent
-à traiter ; aucune issue supplémentaire n'a été créée. Les extractions #32/#35 et les autres lots sont exclus.
+calendrier. Aucun index ni règle multi-sport modifiés. Les améliorations A1/A2/A4/A6
+ont été traitées le 26 novembre (voir complément ci-dessus) ; aucune issue supplémentaire
+n'a été créée. Les extractions #32/#35 et les autres lots sont exclus.
 
 Sauf mention contraire, les chemins backend sont relatifs à `backend/src/skills/` et les chemins frontend à `frontend/`.
 

@@ -1,4 +1,4 @@
-import { ExecutionContext, INestApplication } from '@nestjs/common'
+import { ExecutionContext, INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard'
@@ -9,6 +9,7 @@ import { SkillsController } from './skills.controller'
 describe('SkillsController UUID validation', () => {
   let app: INestApplication
   const service = {
+    findAll: jest.fn().mockResolvedValue([]),
     findOne: jest.fn().mockResolvedValue({}),
     getStepLogs: jest.fn().mockResolvedValue([]),
     updateStep: jest.fn().mockResolvedValue({}),
@@ -35,6 +36,7 @@ describe('SkillsController UUID validation', () => {
       })
       .compile()
     app = moduleRef.createNestApplication()
+    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
     await app.init()
   })
 
@@ -57,5 +59,20 @@ describe('SkillsController UUID validation', () => {
   it('passes valid identifiers and authenticated ownership to the service', async () => {
     await request(app.getHttpServer()).patch(`/skills/${id}/steps/${id}`).send({ status: 'completed' }).expect(200)
     expect(service.updateStep).toHaveBeenCalledWith(id, id, 'user-1', { status: 'completed' })
+  })
+
+  it.each(['active', 'completed', 'paused', 'abandoned'])('accepts status %s', async status => {
+    await request(app.getHttpServer()).get('/skills').query({ status }).expect(200)
+    expect(service.findAll).toHaveBeenCalledWith('user-1', status)
+  })
+
+  it('accepts an omitted status', async () => {
+    await request(app.getHttpServer()).get('/skills').expect(200)
+    expect(service.findAll).toHaveBeenCalledWith('user-1', undefined)
+  })
+
+  it.each(['unknown', ''])('rejects invalid status %j before querying', async status => {
+    await request(app.getHttpServer()).get('/skills').query({ status }).expect(400)
+    expect(service.findAll).not.toHaveBeenCalled()
   })
 })

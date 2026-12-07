@@ -40,7 +40,7 @@ export class SkillsService {
       try {
         await this.googleCalendarService.deleteEvent(userId, row.google_event_id)
       } catch {
-        this.logger.warn('Suppression Google Calendar impossible apres modification du programme')
+        this.logger.warn('Suppression Google Calendar impossible après modification du programme')
       }
     }
   }
@@ -60,18 +60,12 @@ export class SkillsService {
     const stepCounts = await this.knex('skill_program_steps')
       .select('program_id')
       .count('* as total_steps')
+      .select(this.knex.raw("COUNT(*) FILTER (WHERE status IN ('completed', 'skipped')) AS completed_steps"))
       .whereIn('program_id', programIds)
-      .groupBy('program_id')
-
-    const completedCounts = await this.knex('skill_program_steps')
-      .select('program_id')
-      .count('* as completed_steps')
-      .whereIn('program_id', programIds)
-      .whereIn('status', ['completed', 'skipped'])
       .groupBy('program_id')
 
     const stepCountMap = Object.fromEntries(stepCounts.map(s => [s.program_id, Number(s.total_steps)]))
-    const completedMap = Object.fromEntries(completedCounts.map(s => [s.program_id, Number(s.completed_steps)]))
+    const completedMap = Object.fromEntries(stepCounts.map(s => [s.program_id, Number(s.completed_steps)]))
 
     return programs.map(p => ({
       ...p,
@@ -84,7 +78,7 @@ export class SkillsService {
     const program = await this.knex('skill_programs').where({ id, user_id: userId }).first()
 
     if (!program) {
-      throw new NotFoundException('Programme de skill non trouve')
+      throw new NotFoundException('Programme de skill non trouvé')
     }
 
     const steps = await this.knex('skill_program_steps').where({ program_id: id }).orderBy('step_number', 'asc')
@@ -94,7 +88,7 @@ export class SkillsService {
 
   async create(userId: string, data: CreateSkillProgramDto) {
     if (!hasConsecutiveSteps(data.steps)) {
-      throw new BadRequestException('Les etapes doivent etre numerotees de 1 a N dans l ordre')
+      throw new BadRequestException("Les étapes doivent être numérotées de 1 à N dans l'ordre")
     }
     for (const step of data.steps) {
       if (
@@ -102,7 +96,7 @@ export class SkillsService {
         (step.recommended_exercises != null &&
           !RecommendedExerciseSchema.array().min(2).safeParse(step.recommended_exercises).success)
       ) {
-        throw new BadRequestException('Criteres ou exercices de l etape invalides')
+        throw new BadRequestException("Critères ou exercices de l'étape invalides")
       }
     }
     const result = await this.knex.transaction(async trx => {
@@ -150,7 +144,7 @@ export class SkillsService {
       const program = await trx('skill_programs').where({ id, user_id: userId }).forUpdate().first()
 
       if (!program) {
-        throw new NotFoundException('Programme de skill non trouve')
+        throw new NotFoundException('Programme de skill non trouvé')
       }
 
       const updateData: Record<string, unknown> = { updated_at: new Date() }
@@ -182,19 +176,19 @@ export class SkillsService {
       const program = await trx('skill_programs').where({ id: programId, user_id: userId }).forUpdate().first()
 
       if (!program) {
-        throw new NotFoundException('Programme de skill non trouve')
+        throw new NotFoundException('Programme de skill non trouvé')
       }
 
       const step = await trx('skill_program_steps').where({ id: stepId, program_id: programId }).first()
 
       if (!step) {
-        throw new NotFoundException('Etape non trouvee')
+        throw new NotFoundException('Étape non trouvée')
       }
       if (program.status !== 'active') {
-        throw new ConflictException('Le programme doit etre actif')
+        throw new ConflictException('Le programme doit être actif')
       }
       if (data.status && (step.status !== 'in_progress' || !['completed', 'skipped'].includes(data.status))) {
-        throw new ConflictException('Seule l etape en cours peut etre terminee ou passee')
+        throw new ConflictException("Seule l'étape en cours peut être terminée ou passée")
       }
 
       const updateData: Record<string, unknown> = { updated_at: new Date() }
@@ -253,7 +247,7 @@ export class SkillsService {
       const program = await trx('skill_programs').where({ id, user_id: userId }).forUpdate().first()
 
       if (!program) {
-        throw new NotFoundException('Programme de skill non trouve')
+        throw new NotFoundException('Programme de skill non trouvé')
       }
 
       const removed = await this.removeFutureActivities(trx, id, userId)
@@ -266,7 +260,7 @@ export class SkillsService {
 
   async logProgress(userId: string, data: CreateSkillProgressLogDto) {
     if (data.session_date > toParisDate(new Date())) {
-      throw new BadRequestException('La date de seance ne peut pas etre future')
+      throw new BadRequestException('La date de séance ne peut pas être future')
     }
     const log = await this.knex.transaction(async trx => {
       const step = await trx('skill_program_steps')
@@ -275,11 +269,11 @@ export class SkillsService {
         .first('skill_program_steps.*')
 
       if (!step) {
-        throw new NotFoundException('Etape non trouvee')
+        throw new NotFoundException('Étape non trouvée')
       }
 
       const program = await trx('skill_programs').where({ id: step.program_id, user_id: userId }).forUpdate().first()
-      if (!program) throw new NotFoundException('Programme de skill non trouve')
+      if (!program) throw new NotFoundException('Programme de skill non trouvé')
 
       const [log] = await trx('skill_progress_logs')
         .insert({
@@ -313,7 +307,7 @@ export class SkillsService {
       .first('skill_program_steps.id')
 
     if (!step) {
-      throw new NotFoundException('Etape non trouvee')
+      throw new NotFoundException('Étape non trouvée')
     }
 
     const logs = await this.knex('skill_progress_logs')
@@ -328,10 +322,10 @@ export class SkillsService {
         .join('skill_program_steps', 'skill_program_steps.id', 'skill_progress_logs.step_id')
         .where({ 'skill_progress_logs.id': logId, 'skill_progress_logs.user_id': userId })
         .first('skill_progress_logs.*', 'skill_program_steps.program_id')
-      if (!log) throw new NotFoundException('Log non trouve')
+      if (!log) throw new NotFoundException('Log non trouvé')
 
       const program = await trx('skill_programs').where({ id: log.program_id, user_id: userId }).forUpdate().first()
-      if (!program) throw new NotFoundException('Programme de skill non trouve')
+      if (!program) throw new NotFoundException('Programme de skill non trouvé')
 
       await trx('skill_progress_logs').where({ id: logId, user_id: userId }).delete()
       const remaining = await trx('skill_progress_logs')

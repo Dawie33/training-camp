@@ -2,6 +2,7 @@
 
 import type { SkillProgram, SkillStep } from '@/domain/entities/skill'
 import { toLocalDateString } from '@/lib/date-only'
+import { buildSkillPerformanceData } from '@/lib/skill-performance'
 import { skillsService } from '@/services/skills'
 import { ArrowUpRight, Check } from 'lucide-react'
 import Link from 'next/link'
@@ -14,6 +15,8 @@ const UNIT_LABEL: Record<string, string> = {
   time: 'secondes',
   weight: 'kg',
   quality: 'qualité /10',
+  distance: 'mètres',
+  steps: 'pas',
 }
 
 export function SkillOfTheDayCard({ index }: { index?: string } = {}) {
@@ -54,15 +57,7 @@ export function SkillOfTheDayCard({ index }: { index?: string } = {}) {
     if (!step) return
     setSaving(true)
     try {
-      const performance_data: Record<string, unknown> = {}
-      if (value) {
-        const n = Number(value)
-        const type = step.validation_criteria?.type
-        if (type === 'reps') performance_data.reps_achieved = n
-        else if (type === 'time') performance_data.time_seconds = n
-        else if (type === 'weight') performance_data.weight_used = n
-        else performance_data.quality_score = n
-      }
+      const performance_data = buildSkillPerformanceData(step.validation_criteria?.type, value)
       await skillsService.logProgress({
         step_id: step.id,
         session_date: toLocalDateString(),

@@ -2,6 +2,7 @@
 
 import type { SkillProgram, SkillProgressLog } from '@/domain/entities/skill'
 import { toLocalDateString } from '@/lib/date-only'
+import { buildSkillPerformanceData, readSkillPerformanceValue } from '@/lib/skill-performance'
 import { skillsService } from '@/services/skills'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
@@ -10,30 +11,6 @@ import { toast } from 'sonner'
 export type LogModalState =
   | { isOpen: false }
   | { isOpen: true; stepId: string; data: { value: string; notes: string; date: string }; saving: boolean }
-
-export type WodModalState =
-  | { isOpen: false }
-  | {
-      isOpen: true
-      stepContext: {
-        title: string
-        recommended_exercises?: unknown[]
-        warmup?: string | null
-      }
-      generating: boolean
-      generated: {
-        name: string
-        description?: string
-        workout_type?: string
-        difficulty?: string
-        estimated_duration?: number
-        intensity?: string
-        blocks?: { sections: import('@/domain/entities/workout-structure').WorkoutSection[] }
-        coach_notes?: string
-      } | null
-      saving: boolean
-    }
-
 
 export function useSkillDetail() {
   const router = useRouter()
@@ -161,19 +138,7 @@ export function useSkillDetail() {
     try {
       setLogModal(prev => prev.isOpen ? { ...prev, saving: true } : prev)
       const step = program?.steps?.find(s => s.id === stepId)
-      const performanceData: Record<string, unknown> = {}
-      if (data.value) {
-        const numValue = Number(data.value)
-        if (step?.validation_criteria?.type === 'reps') {
-          performanceData.reps_achieved = numValue
-        } else if (step?.validation_criteria?.type === 'time') {
-          performanceData.time_seconds = numValue
-        } else if (step?.validation_criteria?.type === 'weight') {
-          performanceData.weight_used = numValue
-        } else {
-          performanceData.quality_score = numValue
-        }
-      }
+      const performanceData = buildSkillPerformanceData(step?.validation_criteria?.type, data.value)
       await skillsService.logProgress({
         step_id: stepId,
         session_date: data.date,
@@ -211,12 +176,12 @@ export function useSkillDetail() {
   const chartDataByStep = useMemo(() => {
     const result: Record<string, { date: string; value: number }[]> = {}
     Object.entries(stepLogs).forEach(([stepId, logs]) => {
+      const type = program?.steps?.find(step => step.id === stepId)?.validation_criteria?.type
       result[stepId] = logs
         .slice()
         .reverse()
         .map(log => {
-          const pd = (log.performance_data || {}) as Record<string, unknown>
-          const value = pd.reps_achieved || pd.time_seconds || pd.weight_used || pd.quality_score || 0
+          const value = readSkillPerformanceValue(log.performance_data || {}, type)
           return {
             date: new Date(log.session_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }),
             value: Number(value),
@@ -224,7 +189,7 @@ export function useSkillDetail() {
         })
     })
     return result
-  }, [stepLogs])
+  }, [stepLogs, program])
 
   return {
     program,

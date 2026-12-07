@@ -27,6 +27,8 @@ export function LogSessionModal({ logModal, setLogModal, handleSaveLog, program 
     if (vc?.type === 'reps') return 'Repetitions realisees'
     if (vc?.type === 'time') return 'Duree (secondes)'
     if (vc?.type === 'weight') return 'Charge (kg)'
+    if (vc?.type === 'distance') return 'Distance (mètres)'
+    if (vc?.type === 'steps') return 'Nombre de pas'
     return 'Score qualite (1-10)'
   })()
   const valuePlaceholder = vc?.target ? `Objectif : ${vc.target} ${vc.unit || ''}`.trim() : 'Entrez la valeur'
