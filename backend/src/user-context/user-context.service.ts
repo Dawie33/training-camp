@@ -51,6 +51,7 @@ export class UserContextService {
     return parsed.data
   }
   private readonly cache = new Map<string, { data: UserAIContext; expiresAt: number }>()
+  private readonly pending = new Map<string, Promise<UserAIContext>>()
   private readonly TTL_MS = 30 * 60 * 1000
 
   constructor(
@@ -65,6 +66,7 @@ export class UserContextService {
    */
   invalidateCache(userId: string): void {
     this.cache.delete(userId)
+    this.pending.delete(userId)
   }
 
   /**
@@ -77,6 +79,23 @@ export class UserContextService {
     if (cached && Date.now() < cached.expiresAt) {
       return cached.data
     }
+    const existing = this.pending.get(userId)
+    if (existing) return existing
+
+    const load = this.loadUserAIContext(userId)
+    this.pending.set(userId, load)
+    try {
+      const data = await load
+      if (this.pending.get(userId) === load) {
+        this.cache.set(userId, { data, expiresAt: Date.now() + this.TTL_MS })
+      }
+      return data
+    } finally {
+      if (this.pending.get(userId) === load) this.pending.delete(userId)
+    }
+  }
+
+  private async loadUserAIContext(userId: string): Promise<UserAIContext> {
     const [
       profile,
       oneRepMaxes,
@@ -281,7 +300,6 @@ export class UserContextService {
       diagnostic: await this.buildDiagnosticSummary(userId),
     }
 
-    this.cache.set(userId, { data: result, expiresAt: Date.now() + this.TTL_MS })
     return result
   }
 

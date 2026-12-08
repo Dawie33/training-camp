@@ -5,6 +5,11 @@
 
 ## État des corrections — 17 novembre 2026
 
+**Suivi — 8 décembre 2026 :** la PR #114 valide `weekStart` avant le calcul de suggestion (S5). Pour M4,
+les lectures concurrentes du contexte IA partagent un chargement et une invalidation empêche ce
+chargement de remettre un résultat obsolète en cache. Le TTL et l'ordre des requêtes restent inchangés.
+Le cas historique `blocks: "pas du json"` n'est plus accepté par `CreateWorkoutDto` (`@IsObject()`).
+
 | Points | État vérifié contre le code courant |
 |---|---|
 | S1, S2, S3, B3 | Déjà corrigés avant cette reprise : auteur serveur, droits auteur/admin du catalogue, visibilité partagée et liste de benchmarks vide. Protections conservées. |
