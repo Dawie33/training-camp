@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common'
+import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getConnectionToken } from 'nest-knexjs'
 import { Knex } from 'knex'
@@ -242,6 +242,11 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
   })
 
   describe('suggestWeek', () => {
+    it.each(['', '2026-02-30', '2026-10-19T00:00:00Z'])('rejects an invalid week start (%s)', async weekStart => {
+      const { service } = await buildService([])
+      await expect(service.suggestWeek('user-1', weekStart)).rejects.toThrow(BadRequestException)
+    })
+
     it('rattache un jour Box au bon jour de la semaine quand pg renvoie la colonne date en objet Date', async () => {
       // Arrange — pg construit une colonne `date` à minuit heure locale : new Date(2026, 9, 6) = mardi 6 octobre.
       // Avec toISOString(), à Paris, ce mardi devenait le lundi 5 (22 h UTC la veille).
