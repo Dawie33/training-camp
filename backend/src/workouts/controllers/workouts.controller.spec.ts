@@ -70,6 +70,13 @@ describe('WorkoutsController', () => {
     })
   })
 
+  describe('GET /workouts', () => {
+    it('refuse une colonne de tri inconnue avant la requête', async () => {
+      await request(app.getHttpServer()).get('/workouts').query({ orderBy: 'inconnu' }).expect(400)
+      expect(workoutsService.findAll).not.toHaveBeenCalled()
+    })
+  })
+
   describe('POST /workouts', () => {
     it("enregistre l'utilisateur connecté comme auteur", async () => {
       await request(app.getHttpServer()).post('/workouts').send({ name: 'Mon WOD' }).expect(201)

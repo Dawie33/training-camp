@@ -299,7 +299,7 @@ Autre effet, plus discutable : un seul résultat de benchmark **écrase** `users
 **Terminé quand** :
 
 - [ ] Un doublon de date renvoie toujours 409, même en concurrence (test qui simule l'erreur `23505`)
-- [ ] `orderBy=inconnu` renvoie 400
+- [x] `orderBy=inconnu` renvoie 400 avant la requête (test HTTP) ; les six colonnes du catalogue restent triables.
 
 ---
 

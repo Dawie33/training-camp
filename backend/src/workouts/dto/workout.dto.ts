@@ -204,7 +204,7 @@ export class WorkoutQueryDto {
   offset?: string
 
   @IsOptional()
-  @IsString()
+  @IsIn(['name', 'workout_type', 'difficulty', 'intensity', 'status', 'created_at'])
   orderBy?: string
 
   @IsOptional()
