@@ -61,7 +61,9 @@ Le bilan mensuel, lui, est vérifié à chaque connexion. Il n'est régénéré 
 - synthèse du **diagnostic calculé** (champ `diagnostic`).
 
 Le module importe uniquement `AnalyticsModule`. Ses consommateurs importent directement `UserContextModule`,
-y compris pour `invalidateCache()` : ils partagent une seule instance du cache (TTL 30 min). Les types de
+y compris pour `invalidateCache()` : ils partagent une seule instance du cache (TTL 30 min). Les appels
+simultanés d'un même utilisateur partagent le chargement en cours. Une invalidation empêche un
+chargement antérieur de repeupler le cache. Les types de
 contexte sont dans `user-context/types/user-context.types.ts` et ceux du diagnostic destiné aux prompts dans
 `common/ai/diagnostic.types.ts`, sans dépendance de `common/` vers `workouts/`.
 `RecommendationsModule` et `WorkoutSessionsModule` conservent aussi `WorkoutsModule` pour leurs usages métier

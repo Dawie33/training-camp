@@ -497,6 +497,21 @@ describe('UserContextService.getUserAIContext', () => {
     expect(knexMock).toHaveBeenCalledTimes(14)
   })
 
+  it('partage le chargement en cours et ne remet pas en cache un contexte invalidé pendant sa lecture', async () => {
+    const knexMock = createRepeatableKnexMock()
+    const service = await buildService(knexMock)
+
+    const first = service.getUserAIContext('user-1')
+    const concurrent = service.getUserAIContext('user-1')
+    service.invalidateCache('user-1')
+
+    expect(await concurrent).toBe(await first)
+    expect(knexMock).toHaveBeenCalledTimes(7)
+
+    await service.getUserAIContext('user-1')
+    expect(knexMock).toHaveBeenCalledTimes(14)
+  })
+
   it('completedSkillNames : reprend les noms des programmes de competence termines', async () => {
     // Arrange
     const knexMock = createKnexMock({ completedSkillNames: ['Muscle-Up', 'Handstand Walk'] })
