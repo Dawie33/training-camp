@@ -439,6 +439,9 @@ export class WorkoutScheduleService {
     weekStart: string
   ): Promise<{ days: { date: string; isBox: boolean; isRest: boolean; types: string[] }[]; weeks_analyzed: number }> {
     const weekStartDate = new Date(weekStart + 'T00:00:00Z')
+    if (!Number.isFinite(weekStartDate.getTime()) || weekStartDate.toISOString().slice(0, 10) !== weekStart) {
+      throw new BadRequestException('weekStart doit être une date valide au format AAAA-MM-JJ')
+    }
     const historyStartDate = new Date(weekStartDate)
     historyStartDate.setUTCDate(historyStartDate.getUTCDate() - 21)
     const historyStart = historyStartDate.toISOString().split('T')[0]
