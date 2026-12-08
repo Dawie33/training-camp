@@ -5,7 +5,8 @@
 
 ## État des corrections — 17 novembre 2026
 
-**Suivi — 8 décembre 2026 :** la PR #114 valide `weekStart` avant le calcul de suggestion (S5). Pour M4,
+**Suivi — 8 décembre 2026 :** la PR #114 valide `weekStart` avant le calcul de suggestion (S5).
+La recherche `by-date/:date` applique aussi cette validation avant d'interroger PostgreSQL. Pour M4,
 les lectures concurrentes du contexte IA partagent un chargement et une invalidation empêche ce
 chargement de remettre un résultat obsolète en cache. Le TTL et l'ordre des requêtes restent inchangés.
 Le cas historique `blocks: "pas du json"` n'est plus accepté par `CreateWorkoutDto` (`@IsObject()`).

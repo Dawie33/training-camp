@@ -133,6 +133,7 @@ export class WorkoutScheduleService {
    * @returns La planification pour cette date ou null
    */
   async findByDate(userId: string, date: string, transaction?: Knex.Transaction): Promise<ScheduleRow | null> {
+    this.parseCalendarDate(date, 'date')
     const schedule = await (transaction ?? this.knex)('user_workout_schedule')
       .select(
         'user_workout_schedule.*',
@@ -422,6 +423,14 @@ export class WorkoutScheduleService {
    * @param id ID de la planification
    * @param userId ID de l'utilisateur
    */
+  private parseCalendarDate(value: string, field: 'date' | 'weekStart'): Date {
+    const date = new Date(`${value}T00:00:00Z`)
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value || value.startsWith('0000-')) {
+      throw new BadRequestException(`${field} doit être une date valide au format AAAA-MM-JJ`)
+    }
+    return date
+  }
+
   async markAsSkipped(id: string, userId: string) {
     return this.update(id, userId, {
       status: 'skipped',
@@ -438,10 +447,7 @@ export class WorkoutScheduleService {
     userId: string,
     weekStart: string
   ): Promise<{ days: { date: string; isBox: boolean; isRest: boolean; types: string[] }[]; weeks_analyzed: number }> {
-    const weekStartDate = new Date(weekStart + 'T00:00:00Z')
-    if (!Number.isFinite(weekStartDate.getTime()) || weekStartDate.toISOString().slice(0, 10) !== weekStart) {
-      throw new BadRequestException('weekStart doit être une date valide au format AAAA-MM-JJ')
-    }
+    const weekStartDate = this.parseCalendarDate(weekStart, 'weekStart')
     const historyStartDate = new Date(weekStartDate)
     historyStartDate.setUTCDate(historyStartDate.getUTCDate() - 21)
     const historyStart = historyStartDate.toISOString().split('T')[0]

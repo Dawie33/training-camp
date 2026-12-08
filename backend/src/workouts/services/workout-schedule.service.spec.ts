@@ -241,6 +241,14 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
     })
   })
 
+  describe('findByDate', () => {
+    it.each(['pas-une-date', '2026-02-30', '0000-01-01'])('rejette la date %s avant la requête', async date => {
+      const { service, knexMock } = await buildService([])
+      await expect(service.findByDate('user-1', date)).rejects.toThrow(BadRequestException)
+      expect(knexMock).not.toHaveBeenCalled()
+    })
+  })
+
   describe('suggestWeek', () => {
     it.each(['', '2026-02-30', '2026-10-19T00:00:00Z'])('rejects an invalid week start (%s)', async weekStart => {
       const { service } = await buildService([])
