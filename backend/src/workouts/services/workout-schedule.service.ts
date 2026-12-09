@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Knex } from 'knex'
 import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
+import { isUniqueViolation } from 'src/common/utils/postgres-errors'
 import { GoogleCalendarService } from '../../google-calendar/google-calendar.service'
 import { CreateScheduleDto, ScheduleQueryDto, UpdateScheduleDto } from '../dto/schedule.dto'
 import { applyVisibility } from './workout-visibility'
@@ -209,18 +210,26 @@ export class WorkoutScheduleService {
       throw new ConflictException('Un workout est déjà planifié pour cette date')
     }
 
-    const [schedule] = await db('user_workout_schedule')
-      .insert({
-        user_id: userId,
-        workout_id: data.workout_id || null,
-        personalized_workout_id: data.personalized_workout_id || null,
-        scheduled_date: data.scheduled_date,
-        session_type: data.session_type || 'workout',
-        location: data.location || null,
-        notes: data.notes || null,
-        status: 'scheduled',
-      })
-      .returning('*')
+    let schedule: ScheduleRow
+    try {
+      ;[schedule] = await db<ScheduleRow>('user_workout_schedule')
+        .insert({
+          user_id: userId,
+          workout_id: data.workout_id || null,
+          personalized_workout_id: data.personalized_workout_id || null,
+          scheduled_date: data.scheduled_date,
+          session_type: data.session_type || 'workout',
+          location: data.location || null,
+          notes: data.notes || null,
+          status: 'scheduled',
+        })
+        .returning('*')
+    } catch (error) {
+      if (isUniqueViolation(error, 'uq_user_date_schedule')) {
+        throw new ConflictException('Un workout est déjà planifié pour cette date')
+      }
+      throw error
+    }
 
     // Un jour de repos n'encombre pas l'agenda Google
     if (isRestDay) return schedule

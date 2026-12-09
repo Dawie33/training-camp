@@ -298,7 +298,7 @@ Autre effet, plus discutable : un seul résultat de benchmark **écrase** `users
 
 **Terminé quand** :
 
-- [ ] Un doublon de date renvoie toujours 409, même en concurrence (test qui simule l'erreur `23505`)
+- [x] Un doublon de date renvoie 409 à la création, même si PostgreSQL ne le détecte qu'à l'insertion (test qui simule `23505` sur `uq_user_date_schedule`).
 - [x] `orderBy=inconnu` renvoie 400 avant la requête (test HTTP) ; les six colonnes du catalogue restent triables.
 
 ---

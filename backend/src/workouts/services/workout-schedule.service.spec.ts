@@ -12,7 +12,7 @@ const pgDate = (year: number, month: number, day: number) => new Date(year, mont
  * Builder Knex chaînable : chaque méthode renvoie le builder, et `await builder` résout `rows`
  * (quel que soit le dernier maillon). `first()` résout la première ligne.
  */
-function builderResolving(rows: unknown[]) {
+function builderResolving(rows: unknown[] | Error) {
   const builder: any = {}
   for (const method of [
     'select',
@@ -27,9 +27,9 @@ function builderResolving(rows: unknown[]) {
   ]) {
     builder[method] = jest.fn(() => builder)
   }
-  builder.first = jest.fn(() => Promise.resolve(rows[0]))
+  builder.first = jest.fn(() => (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows[0])))
   builder.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
-    Promise.resolve(rows).then(resolve, reject)
+    (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows)).then(resolve, reject)
   return builder
 }
 
@@ -37,7 +37,7 @@ function builderResolving(rows: unknown[]) {
  * Chaque appel `knex(table)` consomme, dans l'ordre, le prochain jeu de lignes de `results`.
  * L'ordre doit suivre celui des requêtes du service.
  */
-async function buildService(results: unknown[][]) {
+async function buildService(results: (unknown[] | Error)[]) {
   const builders: any[] = []
   const knexMock: any = jest.fn(() => {
     const builder = builderResolving(results[builders.length] ?? [])
@@ -77,6 +77,19 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
   describe('create', () => {
     const workout = { id: 'w1', name: 'Fran', workout_type: 'for_time', estimated_duration: 20 }
     const inserted = { ...scheduleRow, google_event_id: null }
+
+    it('renvoie 409 si un autre appel réserve la date avant l’insertion', async () => {
+      const duplicate = Object.assign(new Error('duplicate key'), {
+        code: '23505',
+        constraint: 'uq_user_date_schedule',
+      })
+      const { service, google } = await buildService([[workout], [], duplicate])
+
+      await expect(service.create('user-1', { workout_id: 'w1', scheduled_date: '2026-10-06' })).rejects.toMatchObject({
+        status: 409,
+      })
+      expect(google.syncWorkout).not.toHaveBeenCalled()
+    })
 
     it('diffère Google au commit quand une transaction est fournie', async () => {
       const { service, knexMock, google } = await buildService([[workout], [], [inserted]])
