@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common'
-import type { Knex } from 'knex'
+import { Test } from '@nestjs/testing'
+import { getConnectionToken } from 'nest-knexjs'
 import { RacePreparationService } from './race-preparation.service'
 
 describe('RacePreparationService.update', () => {
@@ -16,7 +17,14 @@ describe('RacePreparationService.update', () => {
     update: jest.fn().mockReturnThis(),
     returning: jest.fn(),
   }
-  const service = new RacePreparationService(jest.fn(() => query) as jest.MockedFunction<Knex>)
+  let service: RacePreparationService
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      providers: [RacePreparationService, { provide: getConnectionToken(), useValue: () => query }],
+    }).compile()
+    service = module.get(RacePreparationService)
+  })
 
   beforeEach(() => {
     jest.clearAllMocks()
