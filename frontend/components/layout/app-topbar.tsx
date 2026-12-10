@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/useAuth'
 import { motion } from 'framer-motion'
-import { Activity, Calendar, Dumbbell, Home, TrendingUp } from 'lucide-react'
+import { Activity, Calendar, Dumbbell, Flag, Home, TrendingUp } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -26,6 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/calendar', label: 'Calendrier', icon: <Calendar className="w-4 h-4" /> },
   { href: '/tracking', label: 'Suivi', icon: <TrendingUp className="w-4 h-4" /> },
   { href: '/crossfit', label: 'CrossFit', icon: <Activity className="w-4 h-4" /> },
+  { href: '/race-kit', label: 'Compétitions', icon: <Flag className="w-4 h-4" /> },
 ]
 
 function getInitials(name: string): string {
