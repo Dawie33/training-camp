@@ -1,0 +1,65 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import type { Knex } from 'knex'
+import { InjectModel } from 'nest-knexjs'
+import { toDateOnly, toParisDate } from '../common/utils/date-only'
+import type { CreateRacePreparationDto, UpdateRacePreparationDto } from './race-preparation.dto'
+
+type RacePreparationRow = Omit<CreateRacePreparationDto, 'competition_date'> & {
+  id: string
+  user_id: string
+  competition_date: Date | string
+}
+
+@Injectable()
+export class RacePreparationService {
+  constructor(@InjectModel() private readonly knex: Knex) {}
+
+  private ownedBy(userId: string) {
+    return this.knex<RacePreparationRow>('race_preparations').where('user_id', userId)
+  }
+
+  private serialize({ user_id, competition_date, ...preparation }: RacePreparationRow) {
+    return { ...preparation, competition_date: toDateOnly(competition_date) }
+  }
+
+  async findAll(userId: string) {
+    const rows = await this.ownedBy(userId).orderBy('competition_date', 'desc').orderBy('id')
+    return rows.map(row => this.serialize(row))
+  }
+
+  async findOne(userId: string, id: string) {
+    const row = await this.ownedBy(userId).where('id', id).first()
+    if (!row) throw new NotFoundException('Préparation introuvable')
+    return this.serialize(row)
+  }
+
+  async create(userId: string, dto: CreateRacePreparationDto) {
+    this.validateDate(dto.competition_date, toParisDate(new Date()))
+    const [row] = await this.knex<RacePreparationRow>('race_preparations')
+      .insert({ ...dto, user_id: userId })
+      .returning('*')
+    return this.serialize(row)
+  }
+
+  async update(userId: string, id: string, dto: UpdateRacePreparationDto) {
+    const existing = await this.findOne(userId, id)
+    const today = toParisDate(new Date())
+    if (existing.competition_date < today) throw new ConflictException('Cette compétition est déjà passée')
+    const { name, competition_date, objective } = dto
+    if (competition_date !== undefined) this.validateDate(competition_date, today)
+    if (name === undefined && competition_date === undefined && objective === undefined) {
+      throw new BadRequestException('Aucun champ à modifier')
+    }
+    const [row] = await this.ownedBy(userId)
+      .where('id', id)
+      .where('competition_date', '>=', today)
+      .update({ name, competition_date, objective })
+      .returning('*')
+    if (!row) throw new ConflictException('La préparation ne peut plus être modifiée')
+    return this.serialize(row)
+  }
+
+  private validateDate(date: string, today: string) {
+    if (date < today) throw new BadRequestException('La date de compétition ne peut pas être passée')
+  }
+}

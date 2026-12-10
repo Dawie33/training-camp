@@ -17,6 +17,7 @@ import { OneRepMaxesModule } from './one-rep-maxes/one-rep-maxes.module'
 import { RecommendationsModule } from './recommendations/recommendations.module'
 import { ScheduledActivitiesModule } from './scheduled-activities/scheduled-activities.module'
 import { SkillsModule } from './skills/skills.module'
+import { RaceKitModule } from './race-kit/race-kit.module'
 import { AnalyticsModule } from './analytics/analytics.module'
 import { TrackingModule } from './tracking/tracking.module'
 import { UsersModule } from './users/users.module'
@@ -51,6 +52,7 @@ import { WorkoutsModule } from './workouts/workouts.module'
     ExercisesModule,
     UsersModule,
     SkillsModule,
+    RaceKitModule,
     OneRepMaxesModule,
     GoogleCalendarModule,
     ScheduledActivitiesModule,
