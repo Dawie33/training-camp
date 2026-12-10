@@ -16,7 +16,7 @@ const mainItems: NavItem[] = [
   { href: '/calendar', label: 'Calendrier', icon: Calendar },
   { href: '/tracking', label: 'Suivi', icon: TrendingUp },
   { href: '/crossfit', label: 'CrossFit', icon: Activity },
-  { href: '/race-kit', label: 'RaceKit', icon: Flag },
+  { href: '/race-kit', label: 'Compétitions', icon: Flag },
   { href: '/profile', label: 'Profil', icon: User },
 ]
 

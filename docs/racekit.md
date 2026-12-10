@@ -1,5 +1,8 @@
 # RaceKit — contrat de la fiche de préparation
 
+L’entrée **Compétitions**, sur mobile comme sur ordinateur, ouvre la liste
+des préparations du compte connecté. HYROX est le seul type proposé en V1.
+
 La ressource `/api/race-preparations` propose `GET` (liste), `POST` (création),
 `GET /:id` (détail) et `PATCH /:id` (modification). Le JWT identifie le
 propriétaire ; une fiche d'un autre compte est introuvable.
