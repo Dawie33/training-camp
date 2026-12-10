@@ -19,11 +19,11 @@ export function PreparationForm({ preparation }: { preparation?: RacePreparation
     month: '2-digit',
     day: '2-digit',
   }).format(new Date())
-  const readOnly = preparation !== undefined && preparation.competition_date < today
+  const competitionPassed = preparation !== undefined && preparation.competition_date < today
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (readOnly || saving) return
+    if (saving) return
     const form = new FormData(event.currentTarget)
     const fields = {
       name: String(form.get('name')).trim(),
@@ -33,14 +33,14 @@ export function PreparationForm({ preparation }: { preparation?: RacePreparation
     const format = form.get('hyrox_format')
     setError('')
     setSaved(false)
-    if (!fields.name || !fields.objective) {
-      setError('Renseigne un nom et un objectif.')
+    if (!fields.name || (!competitionPassed && !fields.objective)) {
+      setError(competitionPassed ? 'Renseigne un nom.' : 'Renseigne un nom et un objectif.')
       return
     }
     setSaving(true)
     try {
       if (preparation) {
-        await racePreparationsApi.update(preparation.id, fields)
+        await racePreparationsApi.update(preparation.id, competitionPassed ? { name: fields.name } : fields)
         setSaved(true)
       } else if (format === 'solo' || format === 'duo') {
         const created = await racePreparationsApi.create({ ...fields, type: 'hyrox', hyrox_format: format })
@@ -57,17 +57,17 @@ export function PreparationForm({ preparation }: { preparation?: RacePreparation
 
   return (
     <form onSubmit={submit} onChange={() => setSaved(false)} className="space-y-4">
-      {readOnly && <p className="text-muted-foreground">Compétition passée : fiche en lecture seule.</p>}
+      {competitionPassed && <p className="text-muted-foreground">Compétition passée : seul le nom reste modifiable.</p>}
       <div className="space-y-2">
         <Label htmlFor="race-name">Nom</Label>
-        <Input id="race-name" name="name" required maxLength={120} defaultValue={preparation?.name} readOnly={readOnly} />
+        <Input id="race-name" name="name" required maxLength={120} defaultValue={preparation?.name} readOnly={saving} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="race-format">Format HYROX</Label>
         {preparation ? (
           <Input id="race-format" value={preparation.hyrox_format === 'duo' ? 'Duo' : 'Solo'} readOnly />
         ) : (
-          <select id="race-format" name="hyrox_format" required defaultValue="" className="w-full rounded-md border bg-background p-2">
+          <select id="race-format" name="hyrox_format" required defaultValue="" disabled={saving} className="w-full rounded-md border bg-background p-2">
             <option value="" disabled>Choisir un format</option>
             <option value="solo">Solo</option>
             <option value="duo">Duo</option>
@@ -76,17 +76,17 @@ export function PreparationForm({ preparation }: { preparation?: RacePreparation
       </div>
       <div className="space-y-2">
         <Label htmlFor="race-date">Date de compétition</Label>
-        <Input id="race-date" name="competition_date" type="date" required min={readOnly ? undefined : today}
-          defaultValue={preparation?.competition_date} readOnly={readOnly} />
+        <Input id="race-date" name="competition_date" type="date" required min={competitionPassed ? undefined : today}
+          defaultValue={preparation?.competition_date} readOnly={competitionPassed || saving} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="race-objective">Objectif</Label>
         <Textarea id="race-objective" name="objective" required maxLength={2000} defaultValue={preparation?.objective}
-          readOnly={readOnly} />
+          readOnly={competitionPassed || saving} />
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {saved && <p role="status">Préparation enregistrée.</p>}
-      {!readOnly && <Button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</Button>}
+      <Button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</Button>
     </form>
   )
 }

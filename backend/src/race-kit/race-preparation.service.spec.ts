@@ -1,0 +1,66 @@
+import { ConflictException, NotFoundException } from '@nestjs/common'
+import type { Knex } from 'knex'
+import { RacePreparationService } from './race-preparation.service'
+
+describe('RacePreparationService.update', () => {
+  const record = {
+    id: 'race',
+    user_id: 'owner',
+    name: 'HYROX',
+    competition_date: '2027-02-07',
+    objective: 'Finir ensemble',
+  }
+  const query = {
+    where: jest.fn().mockReturnThis(),
+    first: jest.fn(),
+    update: jest.fn().mockReturnThis(),
+    returning: jest.fn(),
+  }
+  const service = new RacePreparationService(jest.fn(() => query) as jest.MockedFunction<Knex>)
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.useFakeTimers().setSystemTime(new Date('2027-02-07T23:00:00Z'))
+    query.first.mockResolvedValue(record)
+  })
+
+  afterEach(() => jest.useRealTimers())
+
+  it('corrige seulement le nom après le jour J, heure de Paris', async () => {
+    query.returning.mockResolvedValue([{ ...record, name: 'HYROX Paris' }])
+
+    await expect(service.update('owner', 'race', { name: 'HYROX Paris' })).resolves.toMatchObject({
+      name: 'HYROX Paris',
+      competition_date: record.competition_date,
+      objective: record.objective,
+    })
+    expect(query.where).not.toHaveBeenCalledWith('competition_date', '>=', '2027-02-08')
+  })
+
+  it.each([{ objective: 'Nouveau' }, { competition_date: '2027-02-09' }])(
+    'refuse une modification mixte après le jour J : %o',
+    async fields => {
+      await expect(service.update('owner', 'race', { name: 'HYROX Paris', ...fields })).rejects.toBeInstanceOf(
+        ConflictException
+      )
+      expect(query.update).not.toHaveBeenCalled()
+    }
+  )
+
+  it('autorise encore la modification de l’objectif le jour J', async () => {
+    jest.setSystemTime(new Date('2027-02-07T22:59:59Z'))
+    query.returning.mockResolvedValue([{ ...record, objective: 'Nouveau' }])
+
+    await expect(service.update('owner', 'race', { objective: 'Nouveau' })).resolves.toMatchObject({
+      objective: 'Nouveau',
+    })
+  })
+
+  it('refuse la correction du nom si la fiche est introuvable pour ce compte', async () => {
+    query.first.mockResolvedValue(undefined)
+
+    await expect(service.update('other', 'race', { name: 'HYROX Paris' })).rejects.toBeInstanceOf(NotFoundException)
+    expect(query.where).toHaveBeenCalledWith('user_id', 'other')
+    expect(query.update).not.toHaveBeenCalled()
+  })
+})

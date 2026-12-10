@@ -44,17 +44,18 @@ export class RacePreparationService {
   async update(userId: string, id: string, dto: UpdateRacePreparationDto) {
     const existing = await this.findOne(userId, id)
     const today = toParisDate(new Date())
-    if (existing.competition_date < today) throw new ConflictException('Cette compétition est déjà passée')
     const { name, competition_date, objective } = dto
+    const updatesLockedFields = competition_date !== undefined || objective !== undefined
+    if (updatesLockedFields && existing.competition_date < today) {
+      throw new ConflictException('La date et l’objectif ne peuvent plus être modifiés après la compétition')
+    }
     if (competition_date !== undefined) this.validateDate(competition_date, today)
     if (name === undefined && competition_date === undefined && objective === undefined) {
       throw new BadRequestException('Aucun champ à modifier')
     }
-    const [row] = await this.ownedBy(userId)
-      .where('id', id)
-      .where('competition_date', '>=', today)
-      .update({ name, competition_date, objective })
-      .returning('*')
+    const query = this.ownedBy(userId).where('id', id)
+    if (updatesLockedFields) query.where('competition_date', '>=', today)
+    const [row] = await query.update({ name, competition_date, objective }).returning('*')
     if (!row) throw new ConflictException('La préparation ne peut plus être modifiée')
     return this.serialize(row)
   }

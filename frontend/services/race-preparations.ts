@@ -21,5 +21,6 @@ export const racePreparationsApi = {
   list: () => apiClient.get<RacePreparation[]>(endpoint),
   get: (id: string) => apiClient.get<RacePreparation>(`${endpoint}/${id}`),
   create: (data: CreateRacePreparation) => apiClient.post<RacePreparation>(endpoint, data),
-  update: (id: string, data: RacePreparationFields) => apiClient.patch<RacePreparation>(`${endpoint}/${id}`, data),
+  update: (id: string, data: Partial<RacePreparationFields>) =>
+    apiClient.patch<RacePreparation>(`${endpoint}/${id}`, data),
 }
