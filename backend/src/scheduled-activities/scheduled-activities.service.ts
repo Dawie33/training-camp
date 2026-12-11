@@ -249,8 +249,14 @@ export class ScheduledActivitiesService {
   /**
    * Crée une nouvelle activité planifiée (nouveaux modules uniquement)
    */
-  async create(userId: string, data: CreateScheduledActivityDto): Promise<UnifiedActivity> {
-    const existing = await this.knex('scheduled_activities')
+  async create(
+    userId: string,
+    data: CreateScheduledActivityDto,
+    link?: (trx: Knex.Transaction, id: string) => Promise<void>,
+    transaction?: Knex.Transaction
+  ): Promise<UnifiedActivity> {
+    const db = transaction ?? this.knex
+    const existing = await db('scheduled_activities')
       .where('user_id', userId)
       .where('scheduled_date', data.scheduled_date)
       .where('activity_type', data.activity_type)
@@ -274,8 +280,16 @@ export class ScheduledActivitiesService {
         .returning('*')
 
     const [row] = await this.rejectDuplicate(data.activity_type, async () => {
-      if (data.activity_type !== 'skill' || !data.activity_id) return insert(this.knex, 'scheduled')
-      return this.knex.transaction(async trx => {
+      if (data.activity_type !== 'skill' || !data.activity_id) {
+        if (!link) return insert(db, 'scheduled')
+        const write = async (trx: Knex.Transaction) => {
+          const rows = await insert(trx, 'scheduled')
+          await link(trx, rows[0].id)
+          return rows
+        }
+        return transaction ? write(transaction) : db.transaction(write)
+      }
+      return db.transaction(async trx => {
         const program = await trx('skill_programs').where({ id: data.activity_id, user_id: userId }).forUpdate().first()
         if (!program) throw new NotFoundException('Programme de skill non trouvé')
 
@@ -287,16 +301,22 @@ export class ScheduledActivitiesService {
             'skill_progress_logs.session_date': toDateOnly(data.scheduled_date),
           })
           .first('skill_progress_logs.id')
-        return insert(trx, log ? 'completed' : 'scheduled')
+        const rows = await insert(trx, log ? 'completed' : 'scheduled')
+        if (link) await link(trx, rows[0].id)
+        return rows
       })
     })
 
     const activity = await this.enrichOne(row)
 
     // Sync Google Calendar en arrière-plan (silencieux si non connecté) : la réponse n'attend pas Google
-    void this.syncToGoogle(userId, row.id, activity)
+    if (!transaction) this.syncCreated(userId, activity)
 
     return activity
+  }
+
+  syncCreated(userId: string, activity: UnifiedActivity): void {
+    void this.syncToGoogle(userId, activity.id, activity)
   }
 
   /**

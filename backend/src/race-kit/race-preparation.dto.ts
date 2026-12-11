@@ -1,6 +1,30 @@
 import { Transform } from 'class-transformer'
-import { IsIn, IsISO8601, IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator'
+import { IsIn, IsISO8601, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator'
 import { raceTypes, type RaceType } from './race-types'
+import { SCHEDULED_ACTIVITY_NOTES_MAX_LENGTH } from '../scheduled-activities/dto/scheduled-activity.dto'
+
+export class AttachRaceSessionDto {
+  @IsIn(['scheduled_activities', 'workout_schedule'])
+  source: 'scheduled_activities' | 'workout_schedule'
+
+  @IsUUID()
+  id: string
+}
+
+export class CreateRaceSessionDto {
+  @IsIn(['run', 'stations', 'brick', 'simulation'])
+  kind: 'run' | 'stations' | 'brick' | 'simulation'
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  scheduled_date: string
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(SCHEDULED_ACTIVITY_NOTES_MAX_LENGTH - 'Enchaînement : '.length)
+  instructions: string
+}
 
 export class RacePreparationFieldsDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))

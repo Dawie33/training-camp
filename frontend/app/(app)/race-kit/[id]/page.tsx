@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { PreparationForm } from '../_components/preparation-form'
+import { PreparationSessions } from '../_components/preparation-sessions'
 
 function PreparationDetail({ id }: { id: string }) {
   const [preparation, setPreparation] = useState<RacePreparation>()
@@ -21,7 +22,12 @@ function PreparationDetail({ id }: { id: string }) {
 
   if (error) return <p role="alert" className="text-destructive">{error}</p>
   if (!preparation) return <p role="status">Chargement de la préparation…</p>
-  return <PreparationForm preparation={preparation} />
+  return (
+    <>
+      <PreparationForm preparation={preparation} />
+      <PreparationSessions id={id} />
+    </>
+  )
 }
 
 export default function RacePreparationPage() {
@@ -29,7 +35,7 @@ export default function RacePreparationPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-4">
       <Link href="/race-kit" className="underline">Retour aux préparations</Link>
-      <h1 className="text-2xl font-bold">Préparation HYROX</h1>
+      <h1 className="text-2xl font-bold">Préparation à la compétition</h1>
       <PreparationDetail key={id} id={id} />
     </main>
   )

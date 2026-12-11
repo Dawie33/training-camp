@@ -96,6 +96,7 @@ export function useCalendarPage() {
       return {
         id: schedule.id,
         title: schedule.title,
+        notes: schedule.notes,
         start: Temporal.PlainDate.from(dateStr),
         end: Temporal.PlainDate.from(dateStr),
         status: schedule.status,

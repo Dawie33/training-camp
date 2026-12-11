@@ -50,6 +50,9 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
 
       {/* Details */}
       <div className="space-y-2 mb-4">
+        {typeof calendarEvent.notes === 'string' && calendarEvent.notes && (
+          <p className="whitespace-pre-wrap text-sm">{calendarEvent.notes}</p>
+        )}
         {!!calendarEvent.workout_type && (
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Type:</span>

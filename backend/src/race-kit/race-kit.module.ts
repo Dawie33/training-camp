@@ -1,14 +1,62 @@
 import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common'
+import { Throttle } from '@nestjs/throttler'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { CurrentUser } from '../common/decorators/current-user.decorator'
 import type { AuthenticatedUser } from '../common/types/authenticated-user'
-import { CreateRacePreparationDto, UpdateRacePreparationDto } from './race-preparation.dto'
+import { ScheduledActivitiesModule } from '../scheduled-activities/scheduled-activities.module'
+import { UserContextModule } from '../user-context/user-context.module'
+import { RaceCycleService } from './race-cycle.service'
+import {
+  AttachRaceSessionDto,
+  CreateRacePreparationDto,
+  CreateRaceSessionDto,
+  UpdateRacePreparationDto,
+} from './race-preparation.dto'
 import { RacePreparationService } from './race-preparation.service'
+import { RaceSessionService } from './race-session.service'
 
 @Controller('race-preparations')
 @UseGuards(JwtAuthGuard)
 export class RacePreparationController {
-  constructor(private readonly service: RacePreparationService) {}
+  constructor(
+    private readonly service: RacePreparationService,
+    private readonly sessions: RaceSessionService,
+    private readonly cycles: RaceCycleService
+  ) {}
+
+  @Post(':id/cycle/preview')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  previewCycle(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() input: unknown) {
+    return this.cycles.generate(user.id, id, input)
+  }
+
+  @Post(':id/cycle/publish')
+  publishCycle(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() input: unknown) {
+    return this.cycles.publish(user.id, id, input)
+  }
+
+  @Get(':id/sessions')
+  listSessions(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.sessions.list(user.id, id)
+  }
+
+  @Post(':id/sessions/attach')
+  attachSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AttachRaceSessionDto
+  ) {
+    return this.sessions.attach(user.id, id, dto)
+  }
+
+  @Post(':id/sessions')
+  createSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateRaceSessionDto
+  ) {
+    return this.sessions.create(user.id, id, dto)
+  }
 
   @Get()
   findAll(@CurrentUser() user: AuthenticatedUser) {
@@ -35,5 +83,9 @@ export class RacePreparationController {
   }
 }
 
-@Module({ controllers: [RacePreparationController], providers: [RacePreparationService] })
+@Module({
+  imports: [ScheduledActivitiesModule, UserContextModule],
+  controllers: [RacePreparationController],
+  providers: [RacePreparationService, RaceSessionService, RaceCycleService],
+})
 export class RaceKitModule {}

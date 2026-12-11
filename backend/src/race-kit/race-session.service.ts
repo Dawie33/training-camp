@@ -1,0 +1,111 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import type { Knex } from 'knex'
+import { InjectModel } from 'nest-knexjs'
+import { ScheduledActivitiesService } from '../scheduled-activities/scheduled-activities.service'
+import { RacePreparationService } from './race-preparation.service'
+import type { AttachRaceSessionDto, CreateRaceSessionDto } from './race-preparation.dto'
+
+const sources = {
+  scheduled_activities: { table: 'scheduled_activities', column: 'scheduled_activity_id' },
+  workout_schedule: { table: 'user_workout_schedule', column: 'workout_schedule_id' },
+} as const
+
+const labels = {
+  crossfit_event: 'Prépa CrossFit',
+  run: 'Course',
+  stations: 'Ateliers',
+  brick: 'Enchaînement',
+  simulation: 'Simulation',
+  wod: 'WOD CrossFit',
+}
+
+type SessionLink = {
+  id: string
+  preparation_id: string
+  scheduled_activity_id: string | null
+  workout_schedule_id: string | null
+}
+
+@Injectable()
+export class RaceSessionService {
+  constructor(
+    @InjectModel() private readonly knex: Knex,
+    private readonly preparations: RacePreparationService,
+    private readonly activities: ScheduledActivitiesService
+  ) {}
+
+  private async link(db: Knex, preparationId: string, column: string, id: string) {
+    await db('race_preparation_sessions')
+      .insert({ preparation_id: preparationId, [column]: id })
+      .onConflict(['preparation_id', column])
+      .ignore()
+  }
+
+  async list(userId: string, preparationId: string) {
+    await this.preparations.findOne(userId, preparationId)
+    const [links, activities] = await Promise.all([
+      this.knex<SessionLink>('race_preparation_sessions').where('preparation_id', preparationId),
+      this.activities.findUnified(userId, {}),
+    ])
+    const ids = new Map(
+      links.map(link => [
+        link.scheduled_activity_id
+          ? `scheduled_activities:${link.scheduled_activity_id}`
+          : `workout_schedule:${link.workout_schedule_id}`,
+        link.id,
+      ])
+    )
+    return activities.flatMap(activity => {
+      const id = ids.get(`${activity._source}:${activity.id}`)
+      return id ? [{ id, activity }] : []
+    })
+  }
+
+  async attach(userId: string, preparationId: string, dto: AttachRaceSessionDto) {
+    await this.preparations.findOne(userId, preparationId)
+    await this.knex.transaction(trx => this.attachSlot(trx, userId, preparationId, dto))
+    return { success: true }
+  }
+
+  async create(userId: string, preparationId: string, dto: CreateRaceSessionDto) {
+    await this.preparations.findOne(userId, preparationId)
+    return this.createSlot(userId, preparationId, dto)
+  }
+
+  async attachSlot(
+    trx: Knex.Transaction,
+    userId: string,
+    preparationId: string,
+    dto: AttachRaceSessionDto,
+    date?: string
+  ) {
+    const { table, column } = sources[dto.source]
+    const query = trx(table).where({ id: dto.id, user_id: userId })
+    if (dto.source === 'workout_schedule') query.whereNot('session_type', 'rest')
+    if (date) query.where('scheduled_date', date)
+    const slot = await query.forShare().first('id')
+    if (!slot) {
+      if (date) throw new ConflictException(`Le créneau choisi n’est plus disponible le ${date}`)
+      throw new NotFoundException('Créneau introuvable')
+    }
+    await this.link(trx, preparationId, column, dto.id)
+  }
+
+  createSlot(
+    userId: string,
+    preparationId: string,
+    dto: Omit<CreateRaceSessionDto, 'kind'> & { kind: keyof typeof labels },
+    trx?: Knex.Transaction
+  ) {
+    return this.activities.create(
+      userId,
+      {
+        activity_type: dto.kind === 'wod' ? 'wod' : 'conditioning',
+        scheduled_date: dto.scheduled_date,
+        notes: `${labels[dto.kind]} : ${dto.instructions}`,
+      },
+      (db, id) => this.link(db, preparationId, 'scheduled_activity_id', id),
+      trx
+    )
+  }
+}

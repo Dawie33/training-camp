@@ -1,0 +1,86 @@
+import { NotFoundException } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
+import { getConnectionToken } from 'nest-knexjs'
+import { ScheduledActivitiesService } from '../scheduled-activities/scheduled-activities.service'
+import { RacePreparationService } from './race-preparation.service'
+import { RaceSessionService } from './race-session.service'
+
+describe('RaceSessionService', () => {
+  const findOne = jest.fn()
+  const findUnified = jest.fn()
+  const create = jest.fn()
+  const insert = jest.fn()
+  const onConflict = jest.fn()
+  const ignore = jest.fn()
+  const whereLinks = jest.fn()
+  const first = jest.fn()
+  const slotQuery = { whereNot: jest.fn().mockReturnThis(), forShare: jest.fn().mockReturnThis(), first }
+  const trx = jest.fn()
+  let service: RaceSessionService
+
+  beforeAll(async () => {
+    const knex = Object.assign(() => ({ where: whereLinks }), {
+      transaction: (callback: (db: typeof trx) => Promise<void>) => callback(trx),
+    })
+    const module = await Test.createTestingModule({
+      providers: [
+        RaceSessionService,
+        { provide: getConnectionToken(), useValue: knex },
+        { provide: RacePreparationService, useValue: { findOne } },
+        { provide: ScheduledActivitiesService, useValue: { findUnified, create } },
+      ],
+    }).compile()
+    service = module.get(RaceSessionService)
+  })
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    findOne.mockResolvedValue({ id: 'prep' })
+    trx.mockImplementation(table => (table === 'race_preparation_sessions' ? { insert } : { where: () => slotQuery }))
+    insert.mockReturnValue({ onConflict })
+    onConflict.mockReturnValue({ ignore })
+  })
+
+  it('ne confond pas les créneaux des deux sources quand leurs identifiants sont identiques', async () => {
+    const workout = { id: 'same', _source: 'workout_schedule' }
+    whereLinks.mockResolvedValue([{ id: 'link', workout_schedule_id: 'same' }])
+    findUnified.mockResolvedValue([{ id: 'same', _source: 'scheduled_activities' }, workout])
+
+    await expect(service.list('owner', 'prep')).resolves.toEqual([{ id: 'link', activity: workout }])
+  })
+
+  it('ne recrée pas de créneau lors de rattachements répétés', async () => {
+    first.mockResolvedValue({ id: 'slot' })
+    const dto = { source: 'workout_schedule', id: 'slot' } as const
+    await service.attach('owner', 'prep', dto)
+    await service.attach('owner', 'prep', dto)
+
+    expect(trx).toHaveBeenCalledWith('user_workout_schedule')
+    expect(onConflict).toHaveBeenCalledWith(['preparation_id', 'workout_schedule_id'])
+    expect(ignore).toHaveBeenCalledTimes(2)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('ne rattache pas un créneau absent pour ce compte', async () => {
+    first.mockResolvedValue(undefined)
+    await expect(
+      service.attach('owner', 'prep', { source: 'scheduled_activities', id: 'other' })
+    ).rejects.toBeInstanceOf(NotFoundException)
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  it('planifie une course à allure cible et rattache le créneau dans la transaction du planificateur', async () => {
+    create.mockImplementation(async (_user, data, link) => {
+      await link(trx, 'new-slot')
+      return { id: 'new-slot', ...data }
+    })
+    await expect(
+      service.create('owner', 'prep', {
+        kind: 'run',
+        scheduled_date: '2027-01-02',
+        instructions: '5:15 min/km',
+      })
+    ).resolves.toMatchObject({ activity_type: 'conditioning', notes: 'Course : 5:15 min/km' })
+    expect(insert).toHaveBeenCalledWith({ preparation_id: 'prep', scheduled_activity_id: 'new-slot' })
+  })
+})

@@ -1,6 +1,25 @@
 import apiClient from './apiClient'
+import type { UnifiedActivity } from './activities'
+
 export const raceTypeLabels = { hyrox: 'HYROX', crossfit: 'CrossFit', '5k': 'Course 5 km', '10k': 'Course 10 km' }
 export type RaceType = keyof typeof raceTypeLabels
+export type RaceSessionKind = 'run' | 'stations' | 'brick' | 'simulation' | 'crossfit_event'
+export type RaceSession = { id: string; activity: UnifiedActivity }
+export type RaceCycleBudget = { total: number; specific: number }
+export type RaceCycleSession = {
+  kind: RaceSessionKind | 'wod'
+  scheduled_date: string
+  instructions: string
+  attachment?: { source: UnifiedActivity['_source']; id: string }
+}
+export type RaceCyclePreview = {
+  budget: RaceCycleBudget
+  start: string
+  end: string
+  sessions: RaceCycleSession[]
+  slots: UnifiedActivity[]
+  priorities: { kind: RaceSessionKind; label: string; evidence: string }[]
+}
 
 export interface RacePreparationFields {
   name: string
@@ -26,4 +45,9 @@ export const racePreparationsApi = {
   create: (data: CreateRacePreparation) => apiClient.post<RacePreparation>(endpoint, data),
   update: (id: string, data: Partial<RacePreparationFields>) =>
     apiClient.patch<RacePreparation>(`${endpoint}/${id}`, data),
+  listSessions: (id: string) => apiClient.get<RaceSession[]>(`${endpoint}/${id}/sessions`),
+  previewCycle: (id: string, budget: RaceCycleBudget) =>
+    apiClient.post<RaceCyclePreview>(`${endpoint}/${id}/cycle/preview`, { budget }),
+  publishCycle: (id: string, preview: Pick<RaceCyclePreview, 'budget' | 'start' | 'sessions'>) =>
+    apiClient.post<{ published: number }>(`${endpoint}/${id}/cycle/publish`, preview),
 }
