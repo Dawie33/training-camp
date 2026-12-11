@@ -1,4 +1,6 @@
 import apiClient from './apiClient'
+export const raceTypeLabels = { hyrox: 'HYROX', crossfit: 'CrossFit', '5k': 'Course 5 km', '10k': 'Course 10 km' }
+export type RaceType = keyof typeof raceTypeLabels
 
 export interface RacePreparationFields {
   name: string
@@ -7,12 +9,13 @@ export interface RacePreparationFields {
 }
 
 export interface CreateRacePreparation extends RacePreparationFields {
-  type: 'hyrox'
-  hyrox_format: 'solo' | 'duo'
+  type: RaceType
+  hyrox_format?: 'solo' | 'duo'
 }
 
-export interface RacePreparation extends CreateRacePreparation {
+export interface RacePreparation extends Omit<CreateRacePreparation, 'hyrox_format'> {
   id: string
+  hyrox_format: 'solo' | 'duo' | null
 }
 
 const endpoint = '/race-preparations'

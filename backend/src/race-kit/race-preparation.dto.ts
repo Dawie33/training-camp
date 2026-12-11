@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer'
-import { Equals, IsIn, IsISO8601, IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator'
+import { IsIn, IsISO8601, IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator'
+import { raceTypes, type RaceType } from './race-types'
 
 export class RacePreparationFieldsDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -20,11 +21,12 @@ export class RacePreparationFieldsDto {
 }
 
 export class CreateRacePreparationDto extends RacePreparationFieldsDto {
-  @Equals('hyrox')
-  type: 'hyrox'
+  @IsIn(raceTypes)
+  type: RaceType
 
+  @ValidateIf((dto: CreateRacePreparationDto, value) => dto.type === 'hyrox' || value !== undefined)
   @IsIn(['solo', 'duo'])
-  hyrox_format: 'solo' | 'duo'
+  hyrox_format?: 'solo' | 'duo'
 }
 
 export class UpdateRacePreparationDto {

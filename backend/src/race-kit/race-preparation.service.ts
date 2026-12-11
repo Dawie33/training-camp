@@ -34,6 +34,9 @@ export class RacePreparationService {
   }
 
   async create(userId: string, dto: CreateRacePreparationDto) {
+    if (dto.type !== 'hyrox' && dto.hyrox_format !== undefined) {
+      throw new BadRequestException('Le format Solo/Duo est réservé au HYROX')
+    }
     this.validateDate(dto.competition_date, toParisDate(new Date()))
     const [row] = await this.knex<RacePreparationRow>('race_preparations')
       .insert({ ...dto, user_id: userId })

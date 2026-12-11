@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { racePreparationsApi, type RacePreparation } from '@/services/race-preparations'
+import { racePreparationsApi, raceTypeLabels, type RacePreparation } from '@/services/race-preparations'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
@@ -33,7 +33,7 @@ export default function RaceKitPage() {
               <Link href={`/race-kit/${preparation.id}`} className="block rounded-lg border p-4 hover:bg-muted">
                 <p className="font-semibold">{preparation.name}</p>
                 <p className="text-sm text-muted-foreground">
-                  HYROX {preparation.hyrox_format} ·{' '}
+                  {raceTypeLabels[preparation.type]}{preparation.hyrox_format ? ` ${preparation.hyrox_format}` : ''} ·{' '}
                   <time dateTime={preparation.competition_date}>{preparation.competition_date.split('-').reverse().join('/')}</time>
                 </p>
               </Link>
