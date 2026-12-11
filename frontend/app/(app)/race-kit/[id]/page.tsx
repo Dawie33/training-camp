@@ -32,9 +32,7 @@ function PreparationDetail({ id }: { id: string }) {
             {raceTypeLabels[preparation.type]}{preparation.hyrox_format ? ` · ${preparation.hyrox_format === 'duo' ? 'Duo' : 'Solo'}` : ''}
           </span>
           <time dateTime={preparation.competition_date}>
-            {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(
-              new Date(preparation.competition_date)
-            )}
+            {formatRaceDate(preparation.competition_date)}
           </time>
         </div>
         <h1 className="break-words text-2xl font-bold sm:text-3xl">{preparation.name}</h1>
@@ -50,7 +48,7 @@ function PreparationDetail({ id }: { id: string }) {
         </div>
       </details>
       </div>
-      <PreparationSessions id={id} competitionDate={preparation.competition_date} />
+      <PreparationSessions id={id} published={preparation.cycle_published} />
     </>
   )
 }
@@ -58,7 +56,7 @@ function PreparationDetail({ id }: { id: string }) {
 export default function RacePreparationPage() {
   const { id } = useParams<{ id: string }>()
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
+    <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
       <Link href="/race-kit" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden="true" className="size-4" /> Retour aux préparations
       </Link>
@@ -66,3 +64,4 @@ export default function RacePreparationPage() {
     </main>
   )
 }
+import { formatRaceDate } from '../format-date'

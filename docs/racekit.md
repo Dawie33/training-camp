@@ -2,12 +2,12 @@
 
 ## Suivi hebdomadaire
 
-La fiche affiche le compte à rebours en date civile de Paris et classe les
+**Suivi → Compétition** affiche le compte à rebours en date civile de Paris et classe les
 créneaux liés par semaine (lundi à dimanche). Une séance passée non réalisée
-est affichée comme manquée sans modifier son statut en base. Pour les créneaux
-sans journal dédié, enregistrer le réalisé et le ressenti marque la séance
-comme réalisée dans le calendrier, dans la même transaction. Les résultats
-CrossFit et compétences restent dans leurs journaux existants.
+est affichée comme manquée sans modifier son statut en base. La saisie se fait
+depuis le calendrier dans le journal habituel. Le rapprochement utilise les liens
+RaceKit et la référence du log au créneau, jamais la date seule. Le suivi est en
+lecture seule et calcule le nombre de séances loggées, la durée et l’effort renseignés.
 
 À la création, choisir HYROX, CrossFit, Course 5 km ou Course 10 km et saisir
 le jour de passage. Le nom est facultatif et reprend le type par défaut.
@@ -27,17 +27,30 @@ justifient pas de priorité, le cycle reste généraliste.
 
 ## Séances clés et calendrier
 
+L’aperçu propose une vue d’ensemble et une navigation par semaine et par séance,
+séparées du suivi des séances publiées. Chaque séance affiche une carte
+avec un détail à déplier : intention, blocs, conseils par mouvement, consignes générales, effort, récupération, variante et
+repère à noter. Pour le HYROX, seules des simulations partielles sont
+demandées. Le programme publié reste consultable dans RaceKit en lecture seule,
+avec la même navigation par semaine et par séance ;
+les nouveaux créneaux affichent le titre, la durée et l’intention. Un
+créneau déjà existant conserve ses données.
+
 Depuis la fiche, indiquer les jours d’entraînement par semaine, dont les jours
 spécifiques à la compétition (course, ateliers, enchaînement ou simulation).
-Le reste est réservé aux WODs CrossFit. L’IA propose les dates et les consignes
+Le reste est réservé aux WODs CrossFit. Le serveur fixe les créneaux selon les quotas ;
+l’IA propose le contenu de ces créneaux
 à partir du profil et de la compétition, jusqu’à la veille du jour J, sur
 16 semaines calendaires maximum. Les semaines incomplètes sont proratisées.
+La génération reçoit les charges enregistrées dans les résultats structurés récents.
+Elle demande un effort cible, une progression des séances clés et un critère de choix
+de charge quand il n’existe pas de repère comparable.
 
-L’aperçu ne modifie pas le calendrier. On peut déplacer une séance dans sa
-semaine ou la rattacher à un créneau occupé sans le modifier. Les consignes
-des nouvelles séances sont modifiables. À la validation, le serveur revérifie
-les quotas et les créneaux, puis publie le cycle en une transaction. En cas de
-conflit, aucune séance du cycle n’est publiée. Les nouvelles séances spécifiques
+L’aperçu ne modifie pas le calendrier. Les consignes sont modifiables, mais les
+dates proposées sont publiées telles quelles. Après validation, la programmation
+est verrouillée et les créneaux créés par le cycle ne sont pas déplaçables.
+À la validation, le serveur revérifie les quotas puis publie le cycle en une transaction.
+L’occupation du calendrier ne bloque pas la publication. Les nouvelles séances spécifiques
 sont des créneaux `conditioning`, les autres des créneaux `wod`. La planification
 existante synchronise Google après validation ; aucun nouvel événement Google
 n’est créé pour un rattachement.

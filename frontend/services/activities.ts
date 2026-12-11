@@ -8,6 +8,7 @@ export type ActivityStatus = 'scheduled' | 'completed' | 'skipped' | 'reschedule
  * (CrossFit depuis user_workout_schedule, autres modules depuis scheduled_activities)
  */
 export interface UnifiedActivity {
+  from_race_cycle?: boolean
   id: string
   user_id: string
   scheduled_date: string

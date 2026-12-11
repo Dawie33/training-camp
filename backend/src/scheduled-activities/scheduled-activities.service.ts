@@ -93,12 +93,14 @@ export class ScheduledActivitiesService {
       scheduled_date: toDateOnly(row.scheduled_date),
       module: row.activity_type,
       status: row.status,
-      title: skill?.title ?? (ACTIVITY_LABELS[row.activity_type] || row.activity_type),
+      title: skill?.title ?? row.title ?? (ACTIVITY_LABELS[row.activity_type] || row.activity_type),
+      ...(row.estimated_duration != null && { estimated_duration: row.estimated_duration }),
       notes: row.notes,
       location: row.location,
       created_at: row.created_at,
       updated_at: row.updated_at,
       activity_type: row.activity_type,
+      ...(row.from_race_cycle && { from_race_cycle: true }),
       activity_id: row.activity_id,
       ...(skill && {
         skill_program_id: skill.skill_program_id,
@@ -251,12 +253,12 @@ export class ScheduledActivitiesService {
    */
   async create(
     userId: string,
-    data: CreateScheduledActivityDto,
+    data: CreateScheduledActivityDto & { title?: string; estimated_duration?: number; from_race_cycle?: boolean },
     link?: (trx: Knex.Transaction, id: string) => Promise<void>,
     transaction?: Knex.Transaction
   ): Promise<UnifiedActivity> {
     const db = transaction ?? this.knex
-    const existing = await db('scheduled_activities')
+    const existing = !data.from_race_cycle && await db('scheduled_activities')
       .where('user_id', userId)
       .where('scheduled_date', data.scheduled_date)
       .where('activity_type', data.activity_type)
@@ -276,6 +278,8 @@ export class ScheduledActivitiesService {
           status,
           location: data.location || null,
           notes: data.notes || null,
+          ...(data.from_race_cycle && { from_race_cycle: true }),
+          ...(data.title !== undefined && { title: data.title, estimated_duration: data.estimated_duration }),
         })
         .returning('*')
 
@@ -362,6 +366,9 @@ export class ScheduledActivitiesService {
 
     // existing.scheduled_date est un objet Date (colonne date) : on compare les jours, pas les types
     const dateChanged = !!data.scheduled_date && toDateOnly(data.scheduled_date) !== toDateOnly(existing.scheduled_date)
+    if (dateChanged && existing.from_race_cycle) {
+      throw new ConflictException('La date d’une séance du cycle publié ne peut pas être modifiée')
+    }
     const programChanged = !!data.activity_id && data.activity_id !== existing.activity_id
 
     if (existing.activity_type === 'skill' && existing.status === 'completed' && (dateChanged || programChanged)) {

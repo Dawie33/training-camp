@@ -68,6 +68,9 @@ export class WorkoutSessionsService {
     if (data.workout_id && data.personalized_workout_id) {
       throw new BadRequestException('Une séance ne peut référencer qu’un seul workout')
     }
+    if (data.schedule_id && data.scheduled_activity_id) {
+      throw new BadRequestException('Une séance ne peut référencer qu’un seul créneau')
+    }
     const startedAt = data.started_at ?? new Date().toISOString()
     this.validateDates(startedAt, data.completed_at)
     const results = data.results !== undefined ? this.validateResults(data.results) : undefined
@@ -113,6 +116,17 @@ export class WorkoutSessionsService {
           throw new ConflictException('Cette planification est déjà complétée')
         }
       }
+      if (data.scheduled_activity_id) {
+        const activity = await trx('scheduled_activities')
+          .where({ id: data.scheduled_activity_id, user_id: userId })
+          .whereIn('activity_type', ['wod', 'conditioning'])
+          .forUpdate().first('id')
+        if (!activity) throw new NotFoundException('Créneau introuvable')
+        if (!data.completed_at) throw new BadRequestException('La séance planifiée doit être terminée')
+        if (await trx('workout_sessions').where('scheduled_activity_id', activity.id).first('id')) {
+          throw new ConflictException('Cette planification est déjà complétée')
+        }
+      }
       const [created] = await trx('workout_sessions')
         .insert({
           user_id: userId,
@@ -122,9 +136,14 @@ export class WorkoutSessionsService {
           completed_at: data.completed_at,
           notes: data.notes,
           results: results ? JSON.stringify(results) : undefined,
+          ...(data.scheduled_activity_id && { scheduled_activity_id: data.scheduled_activity_id }),
         })
         .returning('*')
       await this.recordBenchmarkIfApplicable(trx, created)
+      if (data.scheduled_activity_id) {
+        await trx('scheduled_activities').where({ id: data.scheduled_activity_id, user_id: userId })
+          .update({ status: 'completed', updated_at: trx.fn.now() })
+      }
       if (schedule) {
         await trx('user_workout_schedule').where({ id: schedule.id, user_id: userId }).update({
           status: 'completed',
@@ -242,6 +261,10 @@ export class WorkoutSessionsService {
         completed_session_id: null,
         updated_at: trx.fn.now(),
       })
+      if (session.scheduled_activity_id) {
+        await trx('scheduled_activities').where({ id: session.scheduled_activity_id, user_id: userId })
+          .update({ status: 'scheduled', updated_at: trx.fn.now() })
+      }
       await this.workoutsService.removeSessionBenchmark(trx, userId, sessionId)
       await trx('workout_sessions').where({ id: sessionId, user_id: userId }).delete()
       return true

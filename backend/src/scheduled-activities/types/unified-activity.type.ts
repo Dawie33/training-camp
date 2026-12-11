@@ -9,6 +9,7 @@ export type ActivityStatus = 'scheduled' | 'completed' | 'skipped' | 'reschedule
  * dans une séance CrossFit.
  */
 export interface UnifiedActivity {
+  from_race_cycle?: boolean
   id: string
   user_id: string
   scheduled_date: string
