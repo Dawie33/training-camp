@@ -7,6 +7,7 @@ import type { CreateRacePreparationDto, UpdateRacePreparationDto } from './race-
 type RacePreparationRow = Omit<CreateRacePreparationDto, 'competition_date'> & {
   id: string
   user_id: string
+  cycle_published: boolean
   competition_date: Date | string
 }
 

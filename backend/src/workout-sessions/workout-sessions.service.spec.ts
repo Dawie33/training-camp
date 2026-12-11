@@ -8,7 +8,7 @@ import { WorkoutSessionsService } from './workout-sessions.service'
 
 function builder(value: unknown) {
   const methods: Record<string, jest.Mock> = {}
-  for (const name of ['where', 'first', 'forUpdate', 'insert', 'update', 'delete', 'returning', 'orderBy']) {
+  for (const name of ['where', 'whereIn', 'first', 'forUpdate', 'insert', 'update', 'delete', 'returning', 'orderBy']) {
     methods[name] = jest.fn().mockReturnValue(methods)
   }
   methods.then = jest.fn((resolve: (result: unknown) => unknown, reject: (error: unknown) => unknown) =>
@@ -48,6 +48,16 @@ const session = {
 }
 
 describe('WorkoutSessionsService', () => {
+  it('relie le log sans workout au créneau calendrier du compte et le marque terminé', async () => {
+    const { service, queries } = await fixture([{ id: 'activity' }, undefined, [{ ...session, workout_id: null }], 1])
+    await service.create('user', {
+      scheduled_activity_id: 'activity', started_at: session.started_at, completed_at: session.completed_at,
+    })
+    expect(queries[0].where).toHaveBeenCalledWith({ id: 'activity', user_id: 'user' })
+    expect(queries[2].insert).toHaveBeenCalledWith(expect.objectContaining({ scheduled_activity_id: 'activity' }))
+    expect(queries[3].update).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }))
+  })
+
   it('valide résultats et chronologie avant toute écriture', async () => {
     const { service, knex } = await fixture([])
     await expect(service.create('user', { results: { rpe: 11 } })).rejects.toBeInstanceOf(BadRequestException)

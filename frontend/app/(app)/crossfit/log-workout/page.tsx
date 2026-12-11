@@ -182,6 +182,7 @@ function hasConditioningSection(sections: WorkoutSection[]): boolean {
 function LogWorkoutContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const scheduledActivityId = searchParams.get('scheduledActivityId')
 
   const [workouts, setWorkouts] = useState<Workouts[]>([])
   const [personalizedWorkouts, setPersonalizedWorkouts] = useState<PersonalizedWorkout[]>([])
@@ -452,7 +453,7 @@ function LogWorkoutContent() {
       setIsSaving(true)
 
       const completedAt = new Date(wodDate)
-      const startedAt = new Date(completedAt.getTime() - sessionDurationSeconds * 1000)
+      const startedAt = new Date(completedAt.getTime() - (scheduledActivityId && !selectedWorkout ? sessionMinutes * 60 : sessionDurationSeconds) * 1000)
 
       const sessionData: { workout_id?: string; personalized_workout_id?: string; started_at: string } = {
         started_at: startedAt.toISOString()
@@ -517,6 +518,7 @@ function LogWorkoutContent() {
       await sessionService.startSession({
         ...sessionData,
         schedule_id: searchParams.get('scheduleId') || undefined,
+        scheduled_activity_id: scheduledActivityId || undefined,
         completed_at: completedAt.toISOString(),
         notes: notes || undefined,
         results: resultPayload,
@@ -1013,7 +1015,7 @@ function LogWorkoutContent() {
           </Link>
           <button
             onClick={handleSave}
-            disabled={isSaving || !selectedWorkout}
+            disabled={isSaving || (!selectedWorkout && !scheduledActivityId)}
             className="flex-1 py-3.5 bg-primary text-primary-foreground rounded-lg font-semibold hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSaving ? 'Enregistrement...' : 'Enregistrer la séance'}

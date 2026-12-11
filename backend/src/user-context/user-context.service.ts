@@ -134,6 +134,7 @@ export class UserContextService {
         .select(
           'ws.started_at',
           'ws.completed_at',
+          this.knex.raw("ws.results->'exercise_results' as exercise_results"),
           this.knex.raw("COALESCE(ws.results->>'rpe', ws.results->>'perceived_effort') as perceived_effort"),
           this.knex.raw("COALESCE(w.workout_type, pw.plan_json->>'workout_type') as workout_type")
         )
@@ -190,15 +191,22 @@ export class UserContextService {
     ])
 
     const cfMapped: RecentSession[] = (cfSessions ?? []).map(
-      (s: { started_at: string; completed_at: string; workout_type?: string; perceived_effort?: string }) => {
+      (s: { started_at: string; completed_at: string; workout_type?: string; perceived_effort?: string; exercise_results?: unknown }) => {
         const start = new Date(s.started_at)
         const end = new Date(s.completed_at)
+        const exerciseLoads = (Array.isArray(s.exercise_results) ? s.exercise_results : []).flatMap(raw => {
+          const result = ExerciseResultSchema.safeParse(raw)
+          if (!result.success || !result.data.load_kg) return []
+          const { name, load_kg, sets_completed, reps_completed } = result.data
+          return [{ name, load_kg, sets_completed, reps_completed }]
+        })
         return {
           date: toParisDate(start),
           sport: 'crossfit' as const,
           workout_type: s.workout_type ?? undefined,
           duration_minutes: Math.round((end.getTime() - start.getTime()) / 60000),
           perceived_effort: s.perceived_effort ? Number(s.perceived_effort) : undefined,
+          ...(exerciseLoads.length > 0 && { exerciseLoads }),
         }
       }
     )
@@ -403,3 +411,4 @@ export class UserContextService {
     }
   }
 }
+import { ExerciseResultSchema } from '../workout-sessions/schemas/session-results.schema'

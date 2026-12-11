@@ -13,13 +13,15 @@ describe('RaceSessionService', () => {
   const onConflict = jest.fn()
   const ignore = jest.fn()
   const whereLinks = jest.fn()
+  const selectLogs = jest.fn()
+  const logsQuery = { where: jest.fn().mockReturnThis(), whereNotNull: jest.fn().mockReturnThis(), select: selectLogs }
   const first = jest.fn()
   const slotQuery = { whereNot: jest.fn().mockReturnThis(), forShare: jest.fn().mockReturnThis(), first }
   const trx = jest.fn()
   let service: RaceSessionService
 
   beforeAll(async () => {
-    const knex = Object.assign(() => ({ where: whereLinks }), {
+    const knex = Object.assign((table: string) => table === 'workout_sessions' ? logsQuery : { where: whereLinks }, {
       transaction: (callback: (db: typeof trx) => Promise<void>) => callback(trx),
     })
     const module = await Test.createTestingModule({
@@ -42,11 +44,17 @@ describe('RaceSessionService', () => {
   })
 
   it('ne confond pas les créneaux des deux sources quand leurs identifiants sont identiques', async () => {
-    const workout = { id: 'same', _source: 'workout_schedule' }
+    const workout = { id: 'same', _source: 'workout_schedule', completed_session_id: 'logged' }
     whereLinks.mockResolvedValue([{ id: 'link', workout_schedule_id: 'same' }])
     findUnified.mockResolvedValue([{ id: 'same', _source: 'scheduled_activities' }, workout])
+    selectLogs.mockResolvedValue([
+      { id: 'other', scheduled_activity_id: 'same', results: { rpe: 9 } },
+      { id: 'logged', notes: 'Bon rythme', results: { rpe: 6 } },
+    ])
 
-    await expect(service.list('owner', 'prep')).resolves.toEqual([{ id: 'link', activity: workout }])
+    await expect(service.list('owner', 'prep')).resolves.toEqual([
+      { id: 'link', activity: workout, log: { notes: 'Bon rythme', results: { rpe: 6 } } },
+    ])
   })
 
   it('ne recrée pas de créneau lors de rattachements répétés', async () => {

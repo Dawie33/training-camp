@@ -34,7 +34,7 @@ export default function RaceKitPage() {
                 <p className="font-semibold">{preparation.name}</p>
                 <p className="text-sm text-muted-foreground">
                   {raceTypeLabels[preparation.type]}{preparation.hyrox_format ? ` ${preparation.hyrox_format}` : ''} ·{' '}
-                  <time dateTime={preparation.competition_date}>{preparation.competition_date.split('-').reverse().join('/')}</time>
+                  <time dateTime={preparation.competition_date}>{formatRaceDate(preparation.competition_date)}</time>
                 </p>
               </Link>
             </li>
@@ -44,3 +44,4 @@ export default function RaceKitPage() {
     </main>
   )
 }
+import { formatRaceDate } from './format-date'
