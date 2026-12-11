@@ -1,9 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import type { Knex } from 'knex'
 import { InjectModel } from 'nest-knexjs'
+import { toDateOnly, toParisDate } from '../common/utils/date-only'
 import { ScheduledActivitiesService } from '../scheduled-activities/scheduled-activities.service'
 import { RacePreparationService } from './race-preparation.service'
-import type { AttachRaceSessionDto, CreateRaceSessionDto } from './race-preparation.dto'
+import type { AttachRaceSessionDto, CreateRaceSessionDto, RecordRaceSessionDto } from './race-preparation.dto'
 
 const sources = {
   scheduled_activities: { table: 'scheduled_activities', column: 'scheduled_activity_id' },
@@ -24,6 +25,8 @@ type SessionLink = {
   preparation_id: string
   scheduled_activity_id: string | null
   workout_schedule_id: string | null
+  actual: string | null
+  feeling: string | null
 }
 
 @Injectable()
@@ -52,13 +55,33 @@ export class RaceSessionService {
         link.scheduled_activity_id
           ? `scheduled_activities:${link.scheduled_activity_id}`
           : `workout_schedule:${link.workout_schedule_id}`,
-        link.id,
+        link,
       ])
     )
     return activities.flatMap(activity => {
-      const id = ids.get(`${activity._source}:${activity.id}`)
-      return id ? [{ id, activity }] : []
+      const link = ids.get(`${activity._source}:${activity.id}`)
+      return link ? [{ id: link.id, activity, actual: link.actual, feeling: link.feeling }] : []
     })
+  }
+
+  async record(userId: string, preparationId: string, linkId: string, dto: RecordRaceSessionDto) {
+    await this.preparations.findOne(userId, preparationId)
+    await this.knex.transaction(async trx => {
+      const link = await trx<SessionLink>('race_preparation_sessions')
+        .where({ id: linkId, preparation_id: preparationId }).forUpdate().first()
+      if (!link) throw new NotFoundException('Séance rattachée introuvable')
+      if (!link.scheduled_activity_id) throw new ConflictException('Utilise le journal CrossFit pour cette séance')
+      const slot = trx('scheduled_activities').where({ id: link.scheduled_activity_id, user_id: userId })
+      const activity = await slot.clone().forUpdate().first('activity_type', 'scheduled_date', 'status')
+      if (!activity) throw new NotFoundException('Créneau introuvable')
+      if (activity.activity_type === 'skill') throw new ConflictException('Utilise le journal de compétence')
+      if (toDateOnly(activity.scheduled_date) > toParisDate(new Date())) {
+        throw new ConflictException('La séance est prévue à une date future')
+      }
+      if (activity.status !== 'completed') await slot.update({ status: 'completed', updated_at: trx.fn.now() })
+      await trx<SessionLink>('race_preparation_sessions').where('id', linkId).update(dto)
+    })
+    return { success: true }
   }
 
   async attach(userId: string, preparationId: string, dto: AttachRaceSessionDto) {

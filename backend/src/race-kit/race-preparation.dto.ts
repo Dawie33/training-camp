@@ -3,6 +3,20 @@ import { IsIn, IsISO8601, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, Vali
 import { raceTypes, type RaceType } from './race-types'
 import { SCHEDULED_ACTIVITY_NOTES_MAX_LENGTH } from '../scheduled-activities/dto/scheduled-activity.dto'
 
+export class RecordRaceSessionDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  actual: string
+
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  feeling: string
+}
+
 export class AttachRaceSessionDto {
   @IsIn(['scheduled_activities', 'workout_schedule'])
   source: 'scheduled_activities' | 'workout_schedule'

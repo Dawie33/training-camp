@@ -19,7 +19,10 @@ function isRaceType(value: string): value is RaceType {
   return Object.hasOwn(raceTypeLabels, value)
 }
 
-export function PreparationForm({ preparation }: { preparation?: RacePreparation }) {
+export function PreparationForm({ preparation, onSaved }: {
+  preparation?: RacePreparation
+  onSaved?: (updated: RacePreparation) => void
+}) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -53,7 +56,8 @@ export function PreparationForm({ preparation }: { preparation?: RacePreparation
     setSaving(true)
     try {
       if (preparation) {
-        await racePreparationsApi.update(preparation.id, competitionPassed ? { name: fields.name } : fields)
+        const updated = await racePreparationsApi.update(preparation.id, competitionPassed ? { name: fields.name } : fields)
+        onSaved?.(updated)
         setSaved(true)
       } else if (competition && (competition !== 'hyrox' || format === 'solo' || format === 'duo')) {
         const created = await racePreparationsApi.create({

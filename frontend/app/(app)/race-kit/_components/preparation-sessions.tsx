@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { activitiesApi, type UnifiedActivity } from '@/services/activities'
 import { racePreparationsApi, type RaceCyclePreview, type RaceCycleSession, type RaceSession } from '@/services/race-preparations'
-import Link from 'next/link'
+import { PreparationProgress } from './preparation-progress'
 import { useEffect, useState, type FormEvent } from 'react'
 
 const labels = { wod: 'WOD CrossFit', run: 'Course', stations: 'Ateliers', brick: 'Enchaînement', simulation: 'Simulation', crossfit_event: 'Prépa compétition CrossFit' }
@@ -21,7 +21,7 @@ function weekDates(date: string, start: string, end: string) {
   }).filter(candidate => candidate >= start && candidate < end)
 }
 
-export function PreparationSessions({ id }: { id: string }) {
+export function PreparationSessions({ id, competitionDate }: { id: string; competitionDate: string }) {
   const [linked, setLinked] = useState<RaceSession[]>([])
   const [preview, setPreview] = useState<RaceCyclePreview>()
   const [busy, setBusy] = useState<'preview' | 'publish'>()
@@ -105,24 +105,28 @@ export function PreparationSessions({ id }: { id: string }) {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold">Programmer jusqu’à la compétition</h2>
+      <div className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
+      <h2 className="text-xl font-semibold">Programmation</h2>
       <p className="text-sm text-muted-foreground">
-        Les jours spécifiques incluent la course. Les autres jours sont réservés au WOD CrossFit.
-        Vérifie l’aperçu avant d’ajouter les séances au calendrier. Le cycle couvre jusqu’à 16 semaines calendaires.
+        Répartis tes jours entre préparation spécifique et WOD CrossFit. Tu valideras l’aperçu avant tout ajout au calendrier.
+        Le cycle couvre jusqu’à 16 semaines calendaires.
       </p>
       <form className="space-y-3" onSubmit={generate}>
-        <label className="block">
+        <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col justify-end gap-1.5 text-sm font-medium">
           Jours d’entraînement par semaine
           <Input name="total" type="number" defaultValue={4} min={1} max={7} required disabled={!!busy} />
         </label>
-        <label className="block">
-          Dont jours spécifiques à la compétition
+        <label className="flex flex-col justify-end gap-1.5 text-sm font-medium">
+          Dont jours dédiés à la compétition
           <Input name="specific" type="number" defaultValue={3} min={1} max={7} required disabled={!!busy} />
         </label>
-        <Button type="submit" disabled={!!busy}>{busy === 'preview' ? 'Génération en cours…' : 'Générer le cycle avec l’IA'}</Button>
+        </div>
+        <Button type="submit" className="w-full sm:w-auto" disabled={!!busy}>{busy === 'preview' ? 'Génération en cours…' : 'Générer le cycle avec l’IA'}</Button>
       </form>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      </div>
       {preview && (
         <div className="space-y-4">
           <h3 className="font-semibold">Aperçu du cycle — {preview.budget.specific}/{preview.budget.total} jours spécifiques</h3>
@@ -180,18 +184,8 @@ export function PreparationSessions({ id }: { id: string }) {
           </Button>
         </div>
       )}
-      <h3 className="font-semibold">Séances rattachées</h3>
-      <Link href="/calendar" className="underline">Ouvrir le calendrier</Link>
-      {linked.length > 0 && (
-        <ul className="space-y-2">
-          {linked.map(({ id: sessionId, activity }) => (
-            <li key={sessionId}>
-              <p>{activity.scheduled_date} — {activity.title}</p>
-              {activity.notes && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{activity.notes}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <PreparationProgress id={id} competitionDate={competitionDate} sessions={linked}
+        refresh={async () => setLinked(await racePreparationsApi.listSessions(id))} />
     </section>
   )
 }

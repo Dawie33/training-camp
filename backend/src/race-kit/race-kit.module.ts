@@ -10,6 +10,7 @@ import {
   AttachRaceSessionDto,
   CreateRacePreparationDto,
   CreateRaceSessionDto,
+  RecordRaceSessionDto,
   UpdateRacePreparationDto,
 } from './race-preparation.dto'
 import { RacePreparationService } from './race-preparation.service'
@@ -38,6 +39,16 @@ export class RacePreparationController {
   @Get(':id/sessions')
   listSessions(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.sessions.list(user.id, id)
+  }
+
+  @Patch(':id/sessions/:linkId/result')
+  recordSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('linkId', ParseUUIDPipe) linkId: string,
+    @Body() dto: RecordRaceSessionDto
+  ) {
+    return this.sessions.record(user.id, id, linkId, dto)
   }
 
   @Post(':id/sessions/attach')

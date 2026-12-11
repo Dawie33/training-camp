@@ -1,9 +1,20 @@
 # RaceKit — contrat de la fiche de préparation
 
+## Suivi hebdomadaire
+
+La fiche affiche le compte à rebours en date civile de Paris et classe les
+créneaux liés par semaine (lundi à dimanche). Une séance passée non réalisée
+est affichée comme manquée sans modifier son statut en base. Pour les créneaux
+sans journal dédié, enregistrer le réalisé et le ressenti marque la séance
+comme réalisée dans le calendrier, dans la même transaction. Les résultats
+CrossFit et compétences restent dans leurs journaux existants.
+
 À la création, choisir HYROX, CrossFit, Course 5 km ou Course 10 km et saisir
 le jour de passage. Le nom est facultatif et reprend le type par défaut.
 Seul le HYROX demande un format Solo/Duo. L’objectif peut partir d’une
 suggestion adaptée au type ou être saisi librement.
+Après création, la fiche affiche un résumé et la programmation ; le formulaire
+reste accessible via « Modifier les infos de la compétition ».
 
 ## Priorités du premier bloc
 
