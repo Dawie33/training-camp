@@ -29,6 +29,10 @@ export class CreateWorkoutSessionDto extends UpdateWorkoutSessionDto {
   @IsUUID()
   schedule_id?: string
 
+  @IsOptional()
+  @IsUUID()
+  scheduled_activity_id?: string
+
   @ValidateIf((_object, value) => value !== undefined)
   @IsISO8601({ strict: true })
   started_at?: string

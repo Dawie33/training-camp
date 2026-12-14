@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing'
 import { getConnectionToken } from 'nest-knexjs'
 import { RacePreparationService } from './race-preparation.service'
 
-describe('RacePreparationService.update', () => {
+describe('RacePreparationService', () => {
   const record = {
     id: 'race',
     user_id: 'owner',
@@ -16,6 +16,7 @@ describe('RacePreparationService.update', () => {
     first: jest.fn(),
     update: jest.fn().mockReturnThis(),
     returning: jest.fn(),
+    delete: jest.fn(),
   }
   let service: RacePreparationService
 
@@ -33,6 +34,28 @@ describe('RacePreparationService.update', () => {
   })
 
   afterEach(() => jest.useRealTimers())
+
+  it('supprime une préparation non publiée du propriétaire', async () => {
+    query.delete.mockResolvedValue(1)
+
+    await expect(service.remove('owner', 'race')).resolves.toEqual({ success: true })
+    expect(query.where).toHaveBeenCalledWith('user_id', 'owner')
+    expect(query.where).toHaveBeenCalledWith({ id: 'race', cycle_published: false })
+  })
+
+  it('refuse de supprimer la fiche tant que son programme est publié', async () => {
+    query.delete.mockResolvedValue(0)
+    query.first.mockResolvedValue({ ...record, cycle_published: true })
+
+    await expect(service.remove('owner', 'race')).rejects.toBeInstanceOf(ConflictException)
+  })
+
+  it('ne révèle pas une préparation inaccessible lors de la suppression', async () => {
+    query.delete.mockResolvedValue(0)
+    query.first.mockResolvedValue(undefined)
+
+    await expect(service.remove('another-user', 'race')).rejects.toBeInstanceOf(NotFoundException)
+  })
 
   it('corrige seulement le nom après le jour J, heure de Paris', async () => {
     query.returning.mockResolvedValue([{ ...record, name: 'HYROX Paris' }])

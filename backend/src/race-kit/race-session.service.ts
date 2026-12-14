@@ -4,6 +4,7 @@ import { InjectModel } from 'nest-knexjs'
 import { toDateOnly, toParisDate } from '../common/utils/date-only'
 import { ScheduledActivitiesService } from '../scheduled-activities/scheduled-activities.service'
 import { RacePreparationService } from './race-preparation.service'
+import type { RaceProgram } from './race-cycle.schema'
 import type { AttachRaceSessionDto, CreateRaceSessionDto, RecordRaceSessionDto } from './race-preparation.dto'
 
 const sources = {
@@ -27,6 +28,7 @@ type SessionLink = {
   workout_schedule_id: string | null
   actual: string | null
   feeling: string | null
+  program: RaceProgram | null
 }
 
 @Injectable()
@@ -37,11 +39,12 @@ export class RaceSessionService {
     private readonly activities: ScheduledActivitiesService
   ) {}
 
-  private async link(db: Knex, preparationId: string, column: string, id: string) {
-    await db('race_preparation_sessions')
-      .insert({ preparation_id: preparationId, [column]: id })
+  private async link(db: Knex, preparationId: string, column: string, id: string, program?: RaceProgram) {
+    const query = db('race_preparation_sessions')
+      .insert({ preparation_id: preparationId, [column]: id, ...(program && { program }) })
       .onConflict(['preparation_id', column])
-      .ignore()
+    if (program) await query.merge(['program'])
+    else await query.ignore()
   }
 
   async list(userId: string, preparationId: string) {
@@ -58,9 +61,23 @@ export class RaceSessionService {
         link,
       ])
     )
-    return activities.flatMap(activity => {
+    const linked = activities.flatMap(activity => {
       const link = ids.get(`${activity._source}:${activity.id}`)
-      return link ? [{ id: link.id, activity, actual: link.actual, feeling: link.feeling }] : []
+      return link ? [{ id: link.id, activity, actual: link.actual, feeling: link.feeling, program: link.program }] : []
+    })
+    const logs = await this.knex('workout_sessions').where('user_id', userId).whereNotNull('completed_at')
+      .where(query => query
+        .whereIn('scheduled_activity_id', links.flatMap(link => link.scheduled_activity_id ? [link.scheduled_activity_id] : []))
+        .orWhereIn('id', linked.flatMap(({ activity }) => activity.completed_session_id ? [activity.completed_session_id] : [])))
+      .select('id', 'scheduled_activity_id', 'results', 'notes')
+    const byId = new Map(logs.map(log => [log.id, log]))
+    const byActivity = new Map(logs.map(log => [log.scheduled_activity_id, log]))
+    return linked.map(session => {
+      const { activity } = session
+      const log = activity._source === 'scheduled_activities'
+        ? byActivity.get(activity.id)
+        : byId.get(activity.completed_session_id)
+      return { ...session, log: log ? { results: log.results, notes: log.notes } : null }
     })
   }
 
@@ -68,7 +85,9 @@ export class RaceSessionService {
     await this.preparations.findOne(userId, preparationId)
     await this.knex.transaction(async trx => {
       const link = await trx<SessionLink>('race_preparation_sessions')
-        .where({ id: linkId, preparation_id: preparationId }).forUpdate().first()
+        .where({ id: linkId, preparation_id: preparationId })
+        .forUpdate()
+        .first()
       if (!link) throw new NotFoundException('Séance rattachée introuvable')
       if (!link.scheduled_activity_id) throw new ConflictException('Utilise le journal CrossFit pour cette séance')
       const slot = trx('scheduled_activities').where({ id: link.scheduled_activity_id, user_id: userId })
@@ -100,7 +119,8 @@ export class RaceSessionService {
     userId: string,
     preparationId: string,
     dto: AttachRaceSessionDto,
-    date?: string
+    date?: string,
+    program?: RaceProgram
   ) {
     const { table, column } = sources[dto.source]
     const query = trx(table).where({ id: dto.id, user_id: userId })
@@ -111,23 +131,26 @@ export class RaceSessionService {
       if (date) throw new ConflictException(`Le créneau choisi n’est plus disponible le ${date}`)
       throw new NotFoundException('Créneau introuvable')
     }
-    await this.link(trx, preparationId, column, dto.id)
+    await this.link(trx, preparationId, column, dto.id, program)
   }
 
   createSlot(
     userId: string,
     preparationId: string,
     dto: Omit<CreateRaceSessionDto, 'kind'> & { kind: keyof typeof labels },
-    trx?: Knex.Transaction
+    trx?: Knex.Transaction,
+    program?: RaceProgram
   ) {
     return this.activities.create(
       userId,
       {
         activity_type: dto.kind === 'wod' ? 'wod' : 'conditioning',
         scheduled_date: dto.scheduled_date,
-        notes: `${labels[dto.kind]} : ${dto.instructions}`,
+        notes: program ? program.intention : `${labels[dto.kind]} : ${dto.instructions}`,
+        ...(trx && { from_race_cycle: true }),
+        ...(program && { title: program.title, estimated_duration: program.duration }),
       },
-      (db, id) => this.link(db, preparationId, 'scheduled_activity_id', id),
+      (db, id) => this.link(db, preparationId, 'scheduled_activity_id', id, program),
       trx
     )
   }

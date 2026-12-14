@@ -1,16 +1,34 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { racePreparationsApi, raceTypeLabels, type RacePreparation } from '@/services/race-preparations'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { PreparationForm } from '../_components/preparation-form'
 import { PreparationSessions } from '../_components/preparation-sessions'
 
 function PreparationDetail({ id }: { id: string }) {
+  const router = useRouter()
   const [preparation, setPreparation] = useState<RacePreparation>()
   const [error, setError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function removePreparation() {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await racePreparationsApi.remove(id)
+      router.replace('/race-kit')
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Impossible de supprimer la préparation.')
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -32,9 +50,7 @@ function PreparationDetail({ id }: { id: string }) {
             {raceTypeLabels[preparation.type]}{preparation.hyrox_format ? ` · ${preparation.hyrox_format === 'duo' ? 'Duo' : 'Solo'}` : ''}
           </span>
           <time dateTime={preparation.competition_date}>
-            {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(
-              new Date(preparation.competition_date)
-            )}
+            {formatRaceDate(preparation.competition_date)}
           </time>
         </div>
         <h1 className="break-words text-2xl font-bold sm:text-3xl">{preparation.name}</h1>
@@ -50,7 +66,32 @@ function PreparationDetail({ id }: { id: string }) {
         </div>
       </details>
       </div>
-      <PreparationSessions id={id} competitionDate={preparation.competition_date} />
+      <PreparationSessions id={id} published={preparation.cycle_published} emptyCycleAction={
+      <Dialog open={confirmDelete} onOpenChange={open => {
+        if (!deleting) {
+          setDeleteError('')
+          setConfirmDelete(open)
+        }
+      }}>
+        <DialogTrigger asChild><Button variant="outline">Supprimer la préparation</Button></DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Supprimer la préparation ?</DialogTitle>
+            <DialogDescription>
+              La fiche et son suivi compétition seront supprimés. Les séances et leurs résultats dans le journal
+              restent en place. Si un programme est publié, supprime-le d’abord.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p role="alert" className="text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button variant="outline" disabled={deleting} onClick={() => setConfirmDelete(false)}>Annuler</Button>
+            <Button variant="destructive" disabled={deleting} onClick={() => void removePreparation()}>
+              {deleting ? 'Suppression…' : 'Supprimer la préparation'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      } />
     </>
   )
 }
@@ -58,7 +99,7 @@ function PreparationDetail({ id }: { id: string }) {
 export default function RacePreparationPage() {
   const { id } = useParams<{ id: string }>()
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
+    <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
       <Link href="/race-kit" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden="true" className="size-4" /> Retour aux préparations
       </Link>
@@ -66,3 +107,4 @@ export default function RacePreparationPage() {
     </main>
   )
 }
+import { formatRaceDate } from '../format-date'

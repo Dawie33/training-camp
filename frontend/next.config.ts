@@ -27,6 +27,10 @@ const securityHeaders = [
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001/api'
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // OpenAI peut attendre 120 s par tentative, avec une relance.
+    proxyTimeout: 250_000,
+  },
   output: "standalone",
   images: {
     remotePatterns: [

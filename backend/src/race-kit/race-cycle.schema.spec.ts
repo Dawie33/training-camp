@@ -1,4 +1,23 @@
-import { CycleBudget, cycleWeeks, matchesCycle } from './race-cycle.schema'
+import { CycleBudget, cycleWeeks, matchesCycle, PublishCycle } from './race-cycle.schema'
+
+it.each([[181, true], [400, true], [401, false]])('valide un bloc de %i caractères : %s', (length, expected) => {
+  const parsed = PublishCycle.safeParse({
+    start: '2027-01-04',
+    budget: { total: 1, specific: 1 },
+    weeks: [{ start: '2027-01-04', phase: 'Base', focus: 'Régularité', lighter: false }],
+    sessions: [{
+      scheduled_date: '2027-01-04',
+      kind: 'stations',
+      instructions: 'Reste régulier.',
+      details: {
+        title: 'Ateliers', duration: 40, intention: 'Rester régulier',
+        blocks: ['a'.repeat(length)], effort: '5/10', recovery: '60 s',
+        alternative: 'Réduire la charge', tracking: 'Noter la charge',
+      },
+    }],
+  })
+  expect(parsed.success).toBe(expected)
+})
 
 describe('Répartition du cycle RaceKit', () => {
   it('refuse les ateliers HYROX pour un 10 km malgré des quotas valides', () => {
@@ -28,6 +47,9 @@ describe('Répartition du cycle RaceKit', () => {
     expect(
       matchesCycle(weeks, [...sessions.slice(0, 3), { ...sessions[3], scheduled_date: sessions[2].scheduled_date }])
     ).toBe(false)
+    expect(
+      matchesCycle(weeks, [...sessions.slice(0, 3), { ...sessions[3], scheduled_date: sessions[2].scheduled_date }], 'hyrox', true)
+    ).toBe(true)
   })
 
   it('ajuste les quotas de la dernière semaine incomplète sans reporter le WOD', () => {

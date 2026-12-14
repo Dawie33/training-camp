@@ -7,6 +7,7 @@ import type { CreateRacePreparationDto, UpdateRacePreparationDto } from './race-
 type RacePreparationRow = Omit<CreateRacePreparationDto, 'competition_date'> & {
   id: string
   user_id: string
+  cycle_published: boolean
   competition_date: Date | string
 }
 
@@ -61,6 +62,15 @@ export class RacePreparationService {
     const [row] = await query.update({ name, competition_date, objective }).returning('*')
     if (!row) throw new ConflictException('La préparation ne peut plus être modifiée')
     return this.serialize(row)
+  }
+
+  async remove(userId: string, id: string) {
+    const deleted = await this.ownedBy(userId).where({ id, cycle_published: false }).delete()
+    if (!deleted) {
+      await this.findOne(userId, id)
+      throw new ConflictException('Supprime d’abord le programme publié avant de supprimer la préparation')
+    }
+    return { success: true }
   }
 
   private validateDate(date: string, today: string) {

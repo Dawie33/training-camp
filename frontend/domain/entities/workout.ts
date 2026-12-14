@@ -124,6 +124,7 @@ export interface WorkoutSessionCreate extends WorkoutSessionUpdate {
     personalized_workout_id?: string
     started_at?: string
     schedule_id?: string
+    scheduled_activity_id?: string
 }
 
 export interface WorkoutSessionMetrics {

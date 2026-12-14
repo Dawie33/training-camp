@@ -125,7 +125,7 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
                 className={c.complete}
               >
                 <a
-                  href={`/crossfit/log-workout?scheduleId=${calendarEvent.id as string}${
+                  href={`/crossfit/log-workout?${calendarEvent._source === 'scheduled_activities' ? 'scheduledActivityId' : 'scheduleId'}=${calendarEvent.id as string}${
                     calendarEvent.workout_id ? `&workoutId=${calendarEvent.workout_id as string}` : ''
                   }${
                     calendarEvent.personalized_workout_id ? `&personalizedWorkoutId=${calendarEvent.personalized_workout_id as string}` : ''

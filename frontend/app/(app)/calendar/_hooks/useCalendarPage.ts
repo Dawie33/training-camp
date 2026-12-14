@@ -114,6 +114,7 @@ export function useCalendarPage() {
         activity_id: schedule.activity_id,
         session_data: schedule.session_data,
         _source: schedule._source,
+        ...(schedule.from_race_cycle && { from_race_cycle: true, _options: { disableDND: true } }),
         skill_program_id: schedule.skill_program_id,
         skill_step_title: schedule.skill_step_title,
         skill_progress: schedule.skill_progress,
@@ -158,6 +159,7 @@ export function useCalendarPage() {
         setDateActionOpen(true)
       },
       onEventUpdate: (updatedEvent: Record<string, unknown>) => {
+        if (updatedEvent.from_race_cycle) return
         const start = updatedEvent.start as Temporal.PlainDate | Temporal.ZonedDateTime
         let dateStr: string
         if ('toPlainDate' in start) {

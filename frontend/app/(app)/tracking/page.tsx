@@ -7,13 +7,14 @@ import { useState } from 'react'
 import { useOneRepMaxHistory } from './_hooks/useOneRepMaxHistory'
 import { useWorkoutStats } from './_hooks/useWorkoutStats'
 import { BilansHistoryPanel } from './components/BilansHistoryPanel'
+import { CompetitionPanel } from './components/CompetitionPanel'
 import { OneRepMaxChart } from './components/OneRepMaxChart'
 import { PerformanceDiagnostic } from './components/PerformanceDiagnostic'
 import { PersonalRecords } from './components/PersonalRecords'
 import { ProgressionReportPanel } from './components/ProgressionReport'
 import { WorkoutHistoryList } from './components/WorkoutHistoryList'
 
-type Tab = 'diagnostic' | 'history' | 'reports'
+type Tab = 'diagnostic' | 'history' | 'reports' | 'competition'
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; activeColor: string }[] = [
   {
@@ -34,6 +35,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode; activeColor: string
     icon: <History className="w-4 h-4" />,
     activeColor: 'text-foreground border-foreground/60 bg-foreground/5',
   },
+  { id: 'competition', label: 'Compétition', icon: <Trophy className="w-4 h-4" />, activeColor: 'text-primary bg-primary/10' },
 ]
 
 function TrackingContent() {
@@ -133,6 +135,7 @@ function TrackingContent() {
 
           {/* Historique des bilans */}
           {activeTab === 'reports' && <BilansHistoryPanel />}
+          {activeTab === 'competition' && <CompetitionPanel />}
 
         </motion.div>
       </div>

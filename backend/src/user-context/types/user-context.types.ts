@@ -64,6 +64,7 @@ export interface RecentSession {
   workout_type?: string
   duration_minutes: number
   perceived_effort?: number
+  exerciseLoads?: { name: string; load_kg: number; reps_completed?: number; sets_completed?: number }[]
 }
 
 /**
