@@ -9,6 +9,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { PreparationForm } from '../_components/preparation-form'
 import { PreparationSessions } from '../_components/preparation-sessions'
+import { CompetitionDay } from '../_components/competition-day'
 
 function PreparationDetail({ id }: { id: string }) {
   const router = useRouter()
@@ -92,6 +93,7 @@ function PreparationDetail({ id }: { id: string }) {
         </DialogContent>
       </Dialog>
       } />
+      <CompetitionDay preparation={preparation} />
     </>
   )
 }

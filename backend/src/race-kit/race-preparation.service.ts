@@ -2,12 +2,14 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { Knex } from 'knex'
 import { InjectModel } from 'nest-knexjs'
 import { toDateOnly, toParisDate } from '../common/utils/date-only'
-import type { CreateRacePreparationDto, UpdateRacePreparationDto } from './race-preparation.dto'
+import type { CreateRacePreparationDto, RaceReviewDto, RaceStrategyDto, UpdateRacePreparationDto } from './race-preparation.dto'
 
 type RacePreparationRow = Omit<CreateRacePreparationDto, 'competition_date'> & {
   id: string
   user_id: string
   cycle_published: boolean
+  strategy: RaceStrategyDto | null
+  review: RaceReviewDto | null
   competition_date: Date | string
 }
 
@@ -61,6 +63,29 @@ export class RacePreparationService {
     if (updatesLockedFields) query.where('competition_date', '>=', today)
     const [row] = await query.update({ name, competition_date, objective }).returning('*')
     if (!row) throw new ConflictException('La préparation ne peut plus être modifiée')
+    return this.serialize(row)
+  }
+
+  async saveStrategy(userId: string, id: string, strategy: RaceStrategyDto) {
+    const preparation = await this.findOne(userId, id)
+    if (preparation.type !== 'hyrox' || (preparation.hyrox_format !== 'duo' && strategy.duoSplit !== undefined)) {
+      throw new BadRequestException('La stratégie est réservée au HYROX et la répartition au format duo')
+    }
+    return this.saveDetails(userId, id, { strategy })
+  }
+
+  async saveReview(userId: string, id: string, review: RaceReviewDto) {
+    const preparation = await this.findOne(userId, id)
+    const valid = preparation.type === 'hyrox'
+      ? Number.isInteger(review.timeSeconds) && (review.timeSeconds ?? 0) > 0 && review.result === undefined
+      : review.timeSeconds === undefined && Boolean(review.result?.trim())
+    if (!valid) throw new BadRequestException('Renseigne un résultat valide pour cette compétition')
+    return this.saveDetails(userId, id, { review })
+  }
+
+  private async saveDetails(userId: string, id: string, fields: Partial<Pick<RacePreparationRow, 'strategy' | 'review'>>) {
+    const [row] = await this.ownedBy(userId).where('id', id).update(fields).returning('*')
+    if (!row) throw new NotFoundException('Préparation introuvable')
     return this.serialize(row)
   }
 

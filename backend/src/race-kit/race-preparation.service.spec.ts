@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getConnectionToken } from 'nest-knexjs'
 import { RacePreparationService } from './race-preparation.service'
@@ -34,6 +34,42 @@ describe('RacePreparationService', () => {
   })
 
   afterEach(() => jest.useRealTimers())
+
+  it('enregistre puis corrige le bilan HYROX sans stratégie ni mise à jour des autres champs', async () => {
+    const preparation = { ...record, type: 'hyrox', strategy: null }
+    query.first.mockResolvedValue(preparation)
+    for (const timeSeconds of [4800, 4700]) {
+      const review = { timeSeconds, deviations: '', lessons: 'Ralentir au départ' }
+      query.returning.mockResolvedValue([{ ...preparation, review }])
+      await expect(service.saveReview('owner', 'race', review)).resolves.toMatchObject({ strategy: null, review })
+      expect(query.update).toHaveBeenLastCalledWith({ review })
+    }
+  })
+
+  it('refuse un chrono nul et accepte un résultat générique hors HYROX', async () => {
+    const notes = { deviations: '', lessons: 'Mieux gérer les transitions' }
+    query.first.mockResolvedValue({ ...record, type: 'hyrox' })
+    await expect(service.saveReview('owner', 'race', { ...notes, timeSeconds: 0 })).rejects.toBeInstanceOf(BadRequestException)
+    expect(query.update).not.toHaveBeenCalled()
+
+    const review = { ...notes, result: '3 épreuves terminées' }
+    query.first.mockResolvedValue({ ...record, type: 'crossfit' })
+    query.returning.mockResolvedValue([{ ...record, review }])
+    await expect(service.saveReview('owner', 'race', review)).resolves.toMatchObject({ review })
+  })
+
+  it('limite la stratégie au HYROX et la répartition au duo sans modifier le bilan', async () => {
+    const strategy = { pace: '5:00/km', stations: Array(8).fill(''), transitions: 'Relancer en sortie' }
+    query.first.mockResolvedValue({ ...record, type: 'crossfit' })
+    await expect(service.saveStrategy('owner', 'race', strategy)).rejects.toBeInstanceOf(BadRequestException)
+    query.first.mockResolvedValue({ ...record, type: 'hyrox', hyrox_format: 'solo' })
+    await expect(service.saveStrategy('owner', 'race', { ...strategy, duoSplit: '50/50' })).rejects.toBeInstanceOf(BadRequestException)
+    const review = { timeSeconds: 4700, deviations: '', lessons: '' }
+    query.returning.mockResolvedValue([{ ...record, strategy, review }])
+    await expect(service.saveStrategy('owner', 'race', strategy)).resolves.toMatchObject({ strategy, review })
+    expect(query.update).toHaveBeenCalledTimes(1)
+    expect(query.update).toHaveBeenCalledWith({ strategy })
+  })
 
   it('supprime une préparation non publiée du propriétaire', async () => {
     query.delete.mockResolvedValue(1)

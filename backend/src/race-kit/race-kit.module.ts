@@ -10,6 +10,8 @@ import {
   AttachRaceSessionDto,
   CreateRacePreparationDto,
   CreateRaceSessionDto,
+  RaceReviewDto,
+  RaceStrategyDto,
   RecordRaceSessionDto,
   UpdateRacePreparationDto,
 } from './race-preparation.dto'
@@ -24,6 +26,16 @@ export class RacePreparationController {
     private readonly sessions: RaceSessionService,
     private readonly cycles: RaceCycleService
   ) {}
+
+  @Patch(':id/strategy')
+  saveStrategy(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RaceStrategyDto) {
+    return this.service.saveStrategy(user.id, id, dto)
+  }
+
+  @Patch(':id/review')
+  saveReview(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RaceReviewDto) {
+    return this.service.saveReview(user.id, id, dto)
+  }
 
   @Post(':id/cycle/preview')
   @Throttle({ default: { limit: 10, ttl: 60000 } })

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer'
-import { IsIn, IsISO8601, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsISO8601, IsNotEmpty, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator'
 import { raceTypes, type RaceType } from './race-types'
 import { SCHEDULED_ACTIVITY_NOTES_MAX_LENGTH } from '../scheduled-activities/dto/scheduled-activity.dto'
 
@@ -86,4 +86,47 @@ export class UpdateRacePreparationDto {
   @IsNotEmpty()
   @MaxLength(2000)
   objective?: string
+}
+
+export class RaceStrategyDto {
+  @IsString()
+  @MaxLength(120)
+  pace: string
+
+  @IsArray()
+  @ArrayMinSize(8)
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  stations: string[]
+
+  @IsString()
+  @MaxLength(2000)
+  transitions: string
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(2000)
+  duoSplit?: string
+}
+
+export class RaceReviewDto {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  timeSeconds?: number
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(500)
+  result?: string
+
+  @IsString()
+  @MaxLength(2000)
+  deviations: string
+
+  @IsString()
+  @MaxLength(2000)
+  lessons: string
 }

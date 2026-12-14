@@ -27,6 +27,19 @@ justifient pas de priorité, le cycle reste généraliste.
 
 ## Séances clés et calendrier
 
+La fiche propose deux sections indépendantes. **Stratégie HYROX** contient
+l’allure cible, les consignes pour les huit ateliers, les transitions et, en
+duo uniquement, la répartition. **Bilan de la compétition** conserve le
+résultat réel (un chrono positif pour HYROX), les écarts et les enseignements.
+On peut consulter la stratégie enregistrée depuis le bilan sans la modifier,
+et enregistrer un bilan sans stratégie. Ces données ne modifient pas les séances.
+
+Le bouton de brouillon complète seulement les champs vides, sans enregistrer
+ni appeler de service IA. Il utilise la médiane des allures de course FIT
+observées par séance liée et le dernier résultat non scalé par atelier.
+L’allure est un repère à confirmer en enchaînement, pas une prédiction.
+Sans mesure exploitable, le champ reste vide ; la répartition en duo reste manuelle.
+
 Dans **Suivi → Compétition**, la progression compare les deux derniers
 chronos terminés du même WOD rattaché à la préparation. Les tentatives au
 time cap ou avec un scaling renseigné sont exclues. La durée totale d’une
@@ -108,6 +121,6 @@ corrigé. Un `PATCH` contenant la date ou l'objectif est alors refusé
 une fiche pour une compétition déjà passée. La comparaison se fait selon
 la date civile à Paris.
 
-Les issues #117 (calendrier) et #119 (stratégie) pourront rattacher leurs
-données à l'UUID d'une fiche appartenant au compte courant. La création
-d'une fiche ne crée ni créneau ni programme.
+Les créneaux, la stratégie et le bilan sont rattachés à l’UUID d’une fiche
+appartenant au compte courant. La création d’une fiche ne crée ni créneau
+ni programme.
