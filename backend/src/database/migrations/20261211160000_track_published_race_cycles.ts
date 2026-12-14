@@ -7,9 +7,7 @@ export async function up(knex: Knex): Promise<void> {
   await knex.raw(`
     UPDATE race_preparations p SET cycle_published = true
     WHERE EXISTS (
-      SELECT 1 FROM race_preparation_sessions r
-      LEFT JOIN scheduled_activities a ON a.id = r.scheduled_activity_id
-      WHERE r.preparation_id = p.id AND (r.program IS NOT NULL OR a.from_race_cycle)
+      SELECT 1 FROM race_preparation_sessions r WHERE r.preparation_id = p.id
     )
   `)
   await knex.schema.alterTable('workout_sessions', table => {

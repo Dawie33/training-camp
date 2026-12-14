@@ -55,6 +55,19 @@ sont des créneaux `conditioning`, les autres des créneaux `wod`. La planificat
 existante synchronise Google après validation ; aucun nouvel événement Google
 n’est créé pour un rattachement.
 
+**Migration des préparations existantes.** L’ancienne version enregistrait les
+séances publiées et celles ajoutées manuellement de la même façon. Par précaution,
+toute préparation existante ayant au moins une séance liée est considérée comme
+déjà publiée, même si ses séances ont été ajoutées manuellement. Les séances et
+les résultats sont conservés ; une préparation sans séance liée n’est pas verrouillée.
+
+**Retour arrière.** Avant de revenir à l’ancienne version, arrêter les écritures
+et vérifier qu’aucun utilisateur n’a plusieurs activités du même type à la même
+date dans `scheduled_activities`. Si de telles activités existent, la migration
+refuse de rétablir l’ancien index unique sans modifier les données. Ne pas supprimer
+les séances ni leurs résultats pour forcer le rollback : conserver le schéma et
+déployer un correctif en avant.
+
 Pour #118, `GET /race-preparations/:id/sessions` expose l'identifiant stable
 du lien (`race_preparation_sessions.id`) et l'activité unifiée. L'activité
 est identifiée par le couple `activity._source` + `activity.id`, jamais par
