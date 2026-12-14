@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { Knex } from 'knex'
 import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
@@ -335,7 +335,8 @@ export class ScheduledActivitiesService {
         scheduledDate: activity.scheduled_date,
       })
       if (eventId) {
-        await this.knex('scheduled_activities').where('id', id).update({ google_event_id: eventId })
+        const updated = await this.knex('scheduled_activities').where('id', id).update({ google_event_id: eventId })
+        if (!updated) await this.syncDeleted(userId, eventId)
       }
     } catch {
       // Google Calendar non connecté ou erreur silencieuse
@@ -433,13 +434,17 @@ export class ScheduledActivitiesService {
       throw new NotFoundException('Activité non trouvée')
     }
 
-    const googleEventId = deleted[0].google_event_id
-    if (googleEventId) {
-      // Silencieux : une erreur Google ne doit pas faire échouer la suppression
-      await this.googleCalendarService.deleteEvent(userId, googleEventId).catch(() => undefined)
-    }
-
+    await this.syncDeleted(userId, deleted[0].google_event_id)
     return { success: true }
+  }
+
+  async syncDeleted(userId: string, googleEventId: string | null): Promise<void> {
+    if (!googleEventId) return
+    try {
+      await this.googleCalendarService.deleteEvent(userId, googleEventId)
+    } catch {
+      Logger.warn('Impossible de supprimer un événement Google Calendar', ScheduledActivitiesService.name)
+    }
   }
 
   async markAsCompleted(id: string, userId: string): Promise<UnifiedActivity> {

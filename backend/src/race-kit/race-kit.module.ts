@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { CurrentUser } from '../common/decorators/current-user.decorator'
@@ -34,6 +34,11 @@ export class RacePreparationController {
   @Post(':id/cycle/publish')
   publishCycle(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() input: unknown) {
     return this.cycles.publish(user.id, id, input)
+  }
+
+  @Delete(':id/cycle')
+  deleteCycle(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.cycles.remove(user.id, id)
   }
 
   @Get(':id/sessions')
@@ -82,6 +87,11 @@ export class RacePreparationController {
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateRacePreparationDto) {
     return this.service.create(user.id, dto)
+  }
+
+  @Delete(':id')
+  deletePreparation(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.remove(user.id, id)
   }
 
   @Patch(':id')

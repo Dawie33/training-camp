@@ -61,6 +61,17 @@ toute préparation existante ayant au moins une séance liée est considérée c
 déjà publiée, même si ses séances ont été ajoutées manuellement. Les séances et
 les résultats sont conservés ; une préparation sans séance liée n’est pas verrouillée.
 
+**Suppression du programme.** Depuis la préparation, « Supprimer le programme »
+retire du calendrier les créneaux non réalisés créés par le cycle. Les séances
+réalisées, leurs résultats, les créneaux partagés ou préexistants et les anciens
+créneaux sans marqueur de provenance restent en place. La préparation est
+conservée et un nouveau cycle peut être généré.
+
+**Suppression de la préparation.** La fiche peut être supprimée sans générer de
+programme. Si un programme est publié, il faut le supprimer d’abord. La
+suppression de la fiche retire son suivi spécifique à la compétition, sans
+supprimer les activités du calendrier ni les résultats du journal.
+
 **Retour arrière.** Avant de revenir à l’ancienne version, arrêter les écritures
 et vérifier qu’aucun utilisateur n’a plusieurs activités du même type à la même
 date dans `scheduled_activities`. Si de telles activités existent, la migration

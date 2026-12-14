@@ -1,16 +1,34 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { racePreparationsApi, raceTypeLabels, type RacePreparation } from '@/services/race-preparations'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { PreparationForm } from '../_components/preparation-form'
 import { PreparationSessions } from '../_components/preparation-sessions'
 
 function PreparationDetail({ id }: { id: string }) {
+  const router = useRouter()
   const [preparation, setPreparation] = useState<RacePreparation>()
   const [error, setError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function removePreparation() {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await racePreparationsApi.remove(id)
+      router.replace('/race-kit')
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Impossible de supprimer la préparation.')
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -48,7 +66,32 @@ function PreparationDetail({ id }: { id: string }) {
         </div>
       </details>
       </div>
-      <PreparationSessions id={id} published={preparation.cycle_published} />
+      <PreparationSessions id={id} published={preparation.cycle_published} emptyCycleAction={
+      <Dialog open={confirmDelete} onOpenChange={open => {
+        if (!deleting) {
+          setDeleteError('')
+          setConfirmDelete(open)
+        }
+      }}>
+        <DialogTrigger asChild><Button variant="outline">Supprimer la préparation</Button></DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Supprimer la préparation ?</DialogTitle>
+            <DialogDescription>
+              La fiche et son suivi compétition seront supprimés. Les séances et leurs résultats dans le journal
+              restent en place. Si un programme est publié, supprime-le d’abord.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p role="alert" className="text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button variant="outline" disabled={deleting} onClick={() => setConfirmDelete(false)}>Annuler</Button>
+            <Button variant="destructive" disabled={deleting} onClick={() => void removePreparation()}>
+              {deleting ? 'Suppression…' : 'Supprimer la préparation'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      } />
     </>
   )
 }

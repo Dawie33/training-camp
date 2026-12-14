@@ -1,12 +1,13 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { racePreparationsApi, type RaceCyclePreview, type RaceCycleSession, type RaceSession } from '@/services/race-preparations'
 import { formatRaceDate } from '../format-date'
 import { Loader2 } from 'lucide-react'
 import { SessionProgram } from './session-program'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 
 const labels = { wod: 'WOD CrossFit', run: 'Course', stations: 'Ateliers', brick: 'Enchaînement', simulation: 'Simulation', crossfit_event: 'Prépa compétition CrossFit' }
@@ -22,14 +23,17 @@ function weekDates(date: string, start: string, end: string) {
   }).filter(candidate => candidate >= start && candidate < end)
 }
 
-export function PreparationSessions({ id, published }: { id: string; published: boolean }) {
+export function PreparationSessions({
+  id, published, emptyCycleAction,
+}: { id: string; published: boolean; emptyCycleAction: ReactNode }) {
   const [cyclePublished, setCyclePublished] = useState(published)
   const [preview, setPreview] = useState<RaceCyclePreview>()
   const [publishedSessions, setPublishedSessions] = useState<RaceSession[]>()
   const [loadError, setLoadError] = useState('')
   const [panel, setPanel] = useState('overview')
   const [selectedSession, setSelectedSession] = useState<number>()
-  const [busy, setBusy] = useState<'preview' | 'publish'>()
+  const [busy, setBusy] = useState<'preview' | 'publish' | 'delete'>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -102,12 +106,51 @@ export function PreparationSessions({ id, published }: { id: string; published: 
     })
   }
 
+  async function removeCycle() {
+    setBusy('delete')
+    setError('')
+    setNotice('')
+    try {
+      const { removed } = await racePreparationsApi.deleteCycle(id)
+      setConfirmDelete(false)
+      setCyclePublished(false)
+      setPublishedSessions(undefined)
+      setLoadError('')
+      setNotice(`Programme supprimé. Créneaux retirés du calendrier : ${removed}.`)
+    } catch (cause) {
+      setError(displayError(cause))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
   return (
     <section className="space-y-4">
       <div className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
       <h2 className="text-xl font-semibold">Programmation</h2>
       {cyclePublished ? (
-        <p>Cycle publié. <Link className="underline" href="/calendar">Ouvrir le calendrier</Link></p>
+        <>
+          <p>Cycle publié. <Link className="underline" href="/calendar">Ouvrir le calendrier</Link></p>
+          <Dialog open={confirmDelete} onOpenChange={open => { if (!busy) { setError(''); setConfirmDelete(open) } }}>
+            <DialogTrigger asChild><Button variant="destructive">Supprimer le programme</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Supprimer le programme ?</DialogTitle>
+                <DialogDescription>
+                  Les créneaux non réalisés créés par ce programme seront retirés. Les séances réalisées,
+                  leurs résultats et les créneaux déjà présents seront conservés.
+                </DialogDescription>
+              </DialogHeader>
+              {error && <p role="alert" className="text-destructive">{error}</p>}
+              <DialogFooter>
+                <Button variant="outline" disabled={!!busy} onClick={() => setConfirmDelete(false)}>Annuler</Button>
+                <Button variant="destructive" disabled={!!busy} onClick={() => void removeCycle()}>
+                  {busy === 'delete' ? 'Suppression…' : 'Supprimer le programme'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
       ) : <>
       <p className="text-sm text-muted-foreground">
         Répartis tes jours entre préparation spécifique et WOD CrossFit. Tu valideras l’aperçu avant tout ajout au calendrier.
@@ -131,9 +174,10 @@ export function PreparationSessions({ id, published }: { id: string; published: 
         <p role="status" className="sr-only">{busy === 'preview' ? 'Génération du cycle en cours.' : ''}</p>
       </form>
       </>}
-      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {error && !confirmDelete && <p role="alert" className="text-destructive">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       </div>
+      {!cyclePublished && !preview && !busy && emptyCycleAction}
       {cyclePublished && !cycle && (loadError
         ? <p role="alert" className="text-destructive">{loadError}</p>
         : <p role="status">{publishedSessions ? 'Aucun détail de séance publié disponible.' : 'Chargement du programme…'}</p>)}

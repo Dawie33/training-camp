@@ -56,6 +56,7 @@ export const racePreparationsApi = {
   list: () => apiClient.get<RacePreparation[]>(endpoint),
   get: (id: string) => apiClient.get<RacePreparation>(`${endpoint}/${id}`),
   create: (data: CreateRacePreparation) => apiClient.post<RacePreparation>(endpoint, data),
+  remove: (id: string) => apiClient.delete<{ success: boolean }>(`${endpoint}/${id}`),
   update: (id: string, data: Partial<RacePreparationFields>) =>
     apiClient.patch<RacePreparation>(`${endpoint}/${id}`, data),
   listSessions: (id: string) => apiClient.get<RaceSession[]>(`${endpoint}/${id}/sessions`),
@@ -63,4 +64,5 @@ export const racePreparationsApi = {
     apiClient.post<RaceCyclePreview>(`${endpoint}/${id}/cycle/preview`, { budget }),
   publishCycle: (id: string, preview: Pick<RaceCyclePreview, 'budget' | 'start' | 'sessions' | 'weeks'>) =>
     apiClient.post<{ published: number }>(`${endpoint}/${id}/cycle/publish`, preview),
+  deleteCycle: (id: string) => apiClient.delete<{ removed: number }>(`${endpoint}/${id}/cycle`),
 }

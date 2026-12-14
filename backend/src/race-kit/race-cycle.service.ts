@@ -174,5 +174,37 @@ export class RaceCycleService {
     for (const activity of created) this.activities.syncCreated(userId, activity)
     return { published: sessions.length }
   }
+
+  async remove(userId: string, id: string) {
+    const removed = await this.knex.transaction(async trx => {
+      const preparation = trx('race_preparations').where({ id, user_id: userId })
+      const prep = await preparation.clone().forUpdate().first('cycle_published')
+      if (!prep) throw new NotFoundException('Préparation introuvable')
+      if (!prep.cycle_published) throw new ConflictException('Aucun cycle publié à supprimer')
+
+      const links = trx('race_preparation_sessions').where('preparation_id', id)
+      await links.clone().select('id').forUpdate()
+      const deleted = await trx('scheduled_activities')
+        .where({ user_id: userId, from_race_cycle: true })
+        .whereNot('status', 'completed')
+        .whereIn('id', links.clone().select('scheduled_activity_id'))
+        .whereNotExists(
+          trx('race_preparation_sessions')
+            .whereRaw('?? = ??', ['scheduled_activity_id', 'scheduled_activities.id'])
+            .whereNot('preparation_id', id)
+        )
+        .whereNotExists(
+          trx('workout_sessions').whereRaw('?? = ??', ['scheduled_activity_id', 'scheduled_activities.id'])
+        )
+        .delete<{ google_event_id: string | null }[]>(['google_event_id'])
+
+      await links.whereNotNull('program').update({ program: null })
+      await preparation.update({ cycle_published: false })
+      return deleted
+    })
+    this.context.invalidateCache(userId)
+    await Promise.all(removed.map(row => this.activities.syncDeleted(userId, row.google_event_id)))
+    return { removed: removed.length }
+  }
 }
 import { specificKinds } from './race-types'
