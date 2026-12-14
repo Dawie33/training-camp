@@ -13,7 +13,15 @@ export type RaceSessionDetails = {
 export type RaceSession = {
   id: string; activity: UnifiedActivity; actual: string | null; feeling: string | null
   program: (RaceSessionDetails & { week: RaceWeek; instructions: string }) | null
-  log: { notes: string | null; results: { rpe?: number; session_duration_minutes?: number } | null } | null
+  log: {
+    notes: string | null
+    completedAt: string
+    workoutKey: string | null
+    results: {
+      rpe?: number; session_duration_minutes?: number; elapsed_time_seconds?: number; cap_reached?: boolean
+      exercise_results?: { scaled?: boolean }[]
+    } | null
+  } | null
 }
 export type RaceCycleBudget = { total: number; specific: number }
 export type RaceCycleSession = {

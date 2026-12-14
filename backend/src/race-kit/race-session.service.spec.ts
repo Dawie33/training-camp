@@ -49,11 +49,13 @@ describe('RaceSessionService', () => {
     findUnified.mockResolvedValue([{ id: 'same', _source: 'scheduled_activities' }, workout])
     selectLogs.mockResolvedValue([
       { id: 'other', scheduled_activity_id: 'same', results: { rpe: 9 } },
-      { id: 'logged', notes: 'Bon rythme', results: { rpe: 6 } },
+      { id: 'logged', workout_id: 'fran', completed_at: '2026-12-10', notes: 'Bon rythme', results: { rpe: 6 } },
     ])
 
     await expect(service.list('owner', 'prep')).resolves.toEqual([
-      { id: 'link', activity: workout, log: { notes: 'Bon rythme', results: { rpe: 6 } } },
+      { id: 'link', activity: workout, log: {
+        notes: 'Bon rythme', results: { rpe: 6 }, workoutKey: 'workout:fran', completedAt: '2026-12-10',
+      } },
     ])
   })
 

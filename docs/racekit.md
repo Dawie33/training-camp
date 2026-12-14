@@ -27,6 +27,12 @@ justifient pas de priorité, le cycle reste généraliste.
 
 ## Séances clés et calendrier
 
+Dans **Suivi → Compétition**, la progression compare les deux derniers
+chronos terminés du même WOD rattaché à la préparation. Les tentatives au
+time cap ou avec un scaling renseigné sont exclues. La durée totale d’une
+séance n’est pas utilisée comme chrono. Le suivi des séances reste accessible
+par semaine, avec le détail replié par défaut.
+
 L’aperçu propose une vue d’ensemble et une navigation par semaine et par séance,
 séparées du suivi des séances publiées. Chaque séance affiche une carte
 avec un détail à déplier : intention, blocs, conseils par mouvement, consignes générales, effort, récupération, variante et
