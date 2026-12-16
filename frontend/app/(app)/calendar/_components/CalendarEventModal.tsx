@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/button'
+import type { RaceProgramReference } from '@/services/activities'
 import { Check, ExternalLink, FileDown, SkipForward, Trash2 } from 'lucide-react'
+import { CalendarRaceProgram } from './CalendarRaceProgram'
 import { statusColors } from './calendar-event-styles'
 
 export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<string, unknown> }) {
@@ -16,6 +18,7 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
   const skillStepTitle = calendarEvent.skill_step_title as string | undefined
   const skillProgress = calendarEvent.skill_progress as number | undefined
   const skillProgramId = calendarEvent.skill_program_id as string | undefined
+  const racePrograms = calendarEvent.race_programs as RaceProgramReference[] | undefined
 
   // Thème Clay (calendrier en style Clay éditorial)
   const clay = true
@@ -85,6 +88,14 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
           </div>
         )}
       </div>
+
+      {!!racePrograms?.length && (
+        <div className="mb-4 space-y-3">
+          {racePrograms.map(reference => (
+            <CalendarRaceProgram key={reference.link_id} reference={reference} showPreparationName={racePrograms.length > 1} />
+          ))}
+        </div>
+      )}
 
       {/* Actions */}
       <div className={`flex flex-wrap gap-2 pt-3 border-t ${c.border}`}>

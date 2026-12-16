@@ -9,7 +9,7 @@ import {
   UnifiedActivityQueryDto,
   UpdateScheduledActivityDto,
 } from './dto/scheduled-activity.dto'
-import { UnifiedActivity } from './types/unified-activity.type'
+import { RaceProgramReference, UnifiedActivity } from './types/unified-activity.type'
 
 const ACTIVITY_LABELS: Record<string, string> = { skill: 'Skill', wod: 'WOD', conditioning: 'Conditioning' }
 
@@ -244,8 +244,39 @@ export class ScheduledActivitiesService {
       }
     }
 
+    if (query.include_race_programs === 'true' && activities.length > 0) {
+      await this.addRaceProgramReferences(userId, activities)
+    }
+
     // Tri global par date
     return activities.sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))
+  }
+
+  private async addRaceProgramReferences(userId: string, activities: UnifiedActivity[]) {
+    const links = await this.knex<
+      RaceProgramReference & { scheduled_activity_id: string | null; workout_schedule_id: string | null }
+    >('race_preparation_sessions as links')
+      .join('race_preparations as prep', 'prep.id', 'links.preparation_id')
+      .where('prep.user_id', userId)
+      .whereNotNull('links.program')
+      .select(
+        'links.id as link_id',
+        'links.preparation_id',
+        'prep.name as preparation_name',
+        'links.scheduled_activity_id',
+        'links.workout_schedule_id'
+      )
+      .orderBy('prep.name')
+      .orderBy('links.id')
+
+    const bySourceAndId = new Map(activities.map(activity => [`${activity._source}:${activity.id}`, activity]))
+    for (const { scheduled_activity_id, workout_schedule_id, ...reference } of links) {
+      const key = scheduled_activity_id
+        ? `scheduled_activities:${scheduled_activity_id}`
+        : `workout_schedule:${workout_schedule_id}`
+      const activity = bySourceAndId.get(key)
+      if (activity) (activity.race_programs ??= []).push(reference)
+    }
   }
 
   /**

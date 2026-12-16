@@ -13,6 +13,7 @@ describe('RaceSessionService', () => {
   const onConflict = jest.fn()
   const ignore = jest.fn()
   const whereLinks = jest.fn()
+  const firstLink = jest.fn()
   const selectLogs = jest.fn()
   const logsQuery = { where: jest.fn().mockReturnThis(), whereNotNull: jest.fn().mockReturnThis(), select: selectLogs }
   const first = jest.fn()
@@ -69,6 +70,28 @@ describe('RaceSessionService', () => {
     expect(onConflict).toHaveBeenCalledWith(['preparation_id', 'workout_schedule_id'])
     expect(ignore).toHaveBeenCalledTimes(2)
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('lit le programme de la séance exacte dans la préparation du compte', async () => {
+    const program = { title: 'Intervalles', blocks: ['Échauffement'], instructions: 'Garder une allure régulière' }
+    whereLinks.mockReturnValue({ first: firstLink })
+    firstLink.mockResolvedValue({ program })
+
+    await expect(service.getProgram('owner', 'prep', 'link')).resolves.toEqual(program)
+    expect(findOne).toHaveBeenCalledWith('owner', 'prep')
+    expect(whereLinks).toHaveBeenCalledWith({ id: 'link', preparation_id: 'prep' })
+  })
+
+  it('ne renvoie pas de programme si le lien a été supprimé ou ne contient plus de programme', async () => {
+    whereLinks.mockReturnValue({ first: firstLink })
+    firstLink.mockResolvedValue({ program: null })
+    await expect(service.getProgram('owner', 'prep', 'link')).rejects.toBeInstanceOf(NotFoundException)
+  })
+
+  it('ne lit pas le programme si la préparation n’appartient pas au compte', async () => {
+    findOne.mockRejectedValue(new NotFoundException())
+    await expect(service.getProgram('other', 'prep', 'link')).rejects.toBeInstanceOf(NotFoundException)
+    expect(whereLinks).not.toHaveBeenCalled()
   })
 
   it('ne rattache pas un créneau absent pour ce compte', async () => {

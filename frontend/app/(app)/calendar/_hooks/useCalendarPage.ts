@@ -23,7 +23,17 @@ const MODULE_COLORS: Record<string, string> = {
   skill: 'skill',
 }
 
-export function useCalendarPage() {
+function parseCalendarDate(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  try {
+    return Temporal.PlainDate.from(value)
+  } catch (error) {
+    if (error instanceof RangeError) return undefined
+    throw error
+  }
+}
+
+export function useCalendarPage(initialDate: string | null) {
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date())
   const [dateActionOpen, setDateActionOpen] = useState(false)
@@ -38,7 +48,8 @@ export function useCalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState<Record<string, unknown> | null>(null)
   const [eventsService] = useState(() => createEventsServicePlugin())
 
-  const { schedules, loading, createSchedule, refetch, updateSchedule, deleteSchedule, markAsCompleted, markAsSkipped } = useWorkoutSchedule()
+  const { schedules, loading, createSchedule, refetch, updateSchedule, deleteSchedule, markAsCompleted, markAsSkipped } =
+    useWorkoutSchedule({ include_race_programs: true })
 
   // Google Calendar status + OAuth callback
   useEffect(() => {
@@ -50,7 +61,8 @@ export function useCalendarPage() {
       })
       .catch(() => { })
 
-    const params = new URLSearchParams(window.location.search)
+    const url = new URL(window.location.href)
+    const params = url.searchParams
     const googleConnected = params.get('google_connected')
     if (googleConnected === 'true') {
       setGoogleConnected(true)
@@ -59,7 +71,10 @@ export function useCalendarPage() {
       // Refus chez Google, lien expiré ou erreur : le backend redirige ici dans tous les cas
       toast.error('La connexion à Google Calendar a été annulée ou a échoué. Réessayez.')
     }
-    if (googleConnected) window.history.replaceState({}, '', '/calendar')
+    if (params.has('google_connected')) {
+      params.delete('google_connected')
+      window.history.replaceState({}, '', url)
+    }
   }, [])
 
   const handleGoogleConnect = async () => {
@@ -88,17 +103,14 @@ export function useCalendarPage() {
 
   const mapSchedulesToEvents = useCallback((scheduleList: UnifiedActivity[]) => {
     return scheduleList.map((schedule) => {
-      const scheduleDateObj = new Date(schedule.scheduled_date)
-      const dateStr = new Date(scheduleDateObj.getTime() - scheduleDateObj.getTimezoneOffset() * 60000)
-        .toISOString()
-        .split('T')[0]
+      const date = Temporal.PlainDate.from(schedule.scheduled_date)
 
       return {
         id: schedule.id,
         title: schedule.title,
         notes: schedule.notes,
-        start: Temporal.PlainDate.from(dateStr),
-        end: Temporal.PlainDate.from(dateStr),
+        start: date,
+        end: date,
         status: schedule.status,
         scheduled_date: schedule.scheduled_date,
         module: schedule.module,
@@ -114,6 +126,7 @@ export function useCalendarPage() {
         activity_id: schedule.activity_id,
         session_data: schedule.session_data,
         _source: schedule._source,
+        race_programs: schedule.race_programs,
         ...(schedule.from_race_cycle && { from_race_cycle: true, _options: { disableDND: true } }),
         skill_program_id: schedule.skill_program_id,
         skill_step_title: schedule.skill_step_title,
@@ -140,6 +153,7 @@ export function useCalendarPage() {
   const calendar = useCalendarApp({
     locale: 'fr-FR',
     isDark: false,
+    selectedDate: parseCalendarDate(initialDate),
     defaultView: createViewMonthGrid().name,
     views: [createViewDay(), createViewWeek(), createViewMonthGrid()],
     events: [],

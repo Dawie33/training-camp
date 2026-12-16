@@ -15,11 +15,13 @@ import { ScheduleXCalendar } from '@schedule-x/react'
 import { startOfWeek } from 'date-fns'
 import { motion } from 'framer-motion'
 import { Calendar, Unlink } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { Suspense } from 'react'
 import { CustomEventModal } from './_components/CalendarEventModal'
 import { DateActionDialog } from './_components/DateActionDialog'
 import { useCalendarPage } from './_hooks/useCalendarPage'
 
-function CalendarContent() {
+function CalendarContent({ date }: { date: string | null }) {
   const {
     modalOpen, setModalOpen,
     selectedDate,
@@ -38,7 +40,7 @@ function CalendarContent() {
     handleMarkRestDay,
     handleScheduleSkill,
     refetch,
-  } = useCalendarPage()
+  } = useCalendarPage(date)
 
   return (
     <motion.div
@@ -202,6 +204,15 @@ function CalendarContent() {
   )
 }
 
+function CalendarFromUrl() {
+  const date = useSearchParams().get('date')
+  return <CalendarContent key={date} date={date} />
+}
+
 export default function CalendarPage() {
-  return <CalendarContent />
+  return (
+    <Suspense fallback={<p role="status">Chargement du calendrier…</p>}>
+      <CalendarFromUrl />
+    </Suspense>
+  )
 }

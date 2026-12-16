@@ -90,6 +90,15 @@ export class RaceSessionService {
     })
   }
 
+  async getProgram(userId: string, preparationId: string, linkId: string): Promise<RaceProgram> {
+    await this.preparations.findOne(userId, preparationId)
+    const link = await this.knex<SessionLink>('race_preparation_sessions')
+      .where({ id: linkId, preparation_id: preparationId })
+      .first('program')
+    if (!link?.program) throw new NotFoundException('Programme de séance introuvable')
+    return link.program
+  }
+
   async record(userId: string, preparationId: string, linkId: string, dto: RecordRaceSessionDto) {
     await this.preparations.findOne(userId, preparationId)
     await this.knex.transaction(async trx => {

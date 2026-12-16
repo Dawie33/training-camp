@@ -18,13 +18,13 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
   }, [])
 
   // Dépendances primitives : un nouvel objet `params` à chaque rendu ne relance pas le fetch
-  const { start_date, end_date, status, module: activityModule } = params ?? {}
+  const { start_date, end_date, status, module: activityModule, include_race_programs } = params ?? {}
 
   const fetchSchedules = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
-      const data = await activitiesApi.getUnified({ start_date, end_date, status, module: activityModule })
+      const data = await activitiesApi.getUnified({ start_date, end_date, status, module: activityModule, include_race_programs })
       if (!mountedRef.current) return
       setSchedules(data)
     } catch (err) {
@@ -35,7 +35,7 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
     } finally {
       if (mountedRef.current) setLoading(false)
     }
-  }, [start_date, end_date, status, activityModule])
+  }, [start_date, end_date, status, activityModule, include_race_programs])
 
   useEffect(() => {
     fetchSchedules()
@@ -89,7 +89,7 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
       const activity = schedules.find((s) => s.id === id)
       if (activity?._source === 'scheduled_activities') {
         const updated = await activitiesApi.markAsCompleted(id)
-        setSchedules((prev) => prev.map((s) => (s.id === id ? updated : s)))
+        setSchedules((prev) => prev.map((s) => (s.id === id ? { ...updated, race_programs: s.race_programs } : s)))
       } else {
         await scheduleApi.markAsCompleted(id, sessionId)
         await fetchSchedules()
@@ -106,7 +106,7 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
       const activity = schedules.find((s) => s.id === id)
       if (activity?._source === 'scheduled_activities') {
         const updated = await activitiesApi.markAsSkipped(id)
-        setSchedules((prev) => prev.map((s) => (s.id === id ? updated : s)))
+        setSchedules((prev) => prev.map((s) => (s.id === id ? { ...updated, race_programs: s.race_programs } : s)))
       } else {
         await scheduleApi.markAsSkipped(id)
         await fetchSchedules()

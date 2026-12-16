@@ -53,7 +53,9 @@ repère à noter. Pour le HYROX, seules des simulations partielles sont
 demandées. Le programme publié reste consultable dans RaceKit en lecture seule,
 avec la même navigation par semaine et par séance ;
 les nouveaux créneaux affichent le titre, la durée et l’intention. Un
-créneau déjà existant conserve ses données.
+créneau déjà existant conserve ses données. Depuis le calendrier, le bouton
+**Voir la séance** ouvre le programme publié (blocs et consignes) dans le détail
+du créneau, qu’il ait été créé par le cycle ou rattaché à un créneau existant.
 
 Depuis la fiche, indiquer les jours d’entraînement par semaine, dont les jours
 spécifiques à la compétition (course, ateliers, enchaînement ou simulation).
@@ -68,6 +70,9 @@ de charge quand il n’existe pas de repère comparable.
 L’aperçu ne modifie pas le calendrier. Les consignes sont modifiables, mais les
 dates proposées sont publiées telles quelles. Après validation, la programmation
 est verrouillée et les créneaux créés par le cycle ne sont pas déplaçables.
+« Ouvrir le calendrier » affiche le mois de la prochaine séance, ou celui de la
+dernière si elles sont toutes passées. Une séance publiée propose aussi un lien
+vers sa propre date.
 À la validation, le serveur revérifie les quotas puis publie le cycle en une transaction.
 L’occupation du calendrier ne bloque pas la publication. Les nouvelles séances spécifiques
 sont des créneaux `conditioning`, les autres des créneaux `wod`. La planification

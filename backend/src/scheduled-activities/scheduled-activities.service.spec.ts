@@ -21,6 +21,7 @@ function builderResolving(rows: unknown) {
     'where',
     'whereIn',
     'whereNot',
+    'whereNotNull',
     'orderBy',
     'insert',
     'update',
@@ -75,6 +76,32 @@ const activityRow = {
 }
 
 describe('ScheduledActivitiesService.findUnified', () => {
+  it('retourne les liens de programme groupés par source et créneau, sans charger leur contenu', async () => {
+    const first = { preparation_id: 'p1', preparation_name: 'Course', link_id: 'l1' }
+    const second = { preparation_id: 'p2', preparation_name: 'Hyrox', link_id: 'l2' }
+    const attached = { preparation_id: 'p2', preparation_name: 'Hyrox', link_id: 'l3' }
+    const { service, builders } = await buildService({
+      scheduled_activities: [activityRow, { ...activityRow, id: 'without-program' }],
+      user_workout_schedule: [{ ...activityRow, session_type: 'workout' }],
+      'race_preparation_sessions as links': [
+        { ...first, scheduled_activity_id: 'a1', workout_schedule_id: null },
+        { ...second, scheduled_activity_id: 'a1', workout_schedule_id: null },
+        { ...attached, scheduled_activity_id: null, workout_schedule_id: 'a1' },
+      ],
+    })
+
+    const activities = await service.findUnified('user-1', { include_race_programs: 'true' })
+
+    expect(activities.find(activity => activity._source === 'workout_schedule')?.race_programs).toEqual([attached])
+    expect(activities.find(activity => activity._source === 'scheduled_activities' && activity.id === 'a1')?.race_programs)
+      .toEqual([first, second])
+    expect(activities.find(activity => activity.id === 'without-program')).not.toHaveProperty('race_programs')
+    const query = builders['race_preparation_sessions as links']
+    expect(query.where).toHaveBeenCalledWith('prep.user_id', 'user-1')
+    expect(query.whereNotNull).toHaveBeenCalledWith('links.program')
+    expect(query.select.mock.calls[0]).not.toContain('links.program')
+  })
+
   it('rejects a move if the slot became completed after the initial read', async () => {
     const { service, knexMock } = await buildService({})
     const write = builderResolving([])
