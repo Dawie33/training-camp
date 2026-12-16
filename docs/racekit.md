@@ -76,6 +76,9 @@ d’origine dans le programme. Le suivi hebdomadaire utilise sa nouvelle date.
 « Ouvrir le calendrier » affiche le mois de la prochaine séance, ou celui de la
 dernière si elles sont toutes passées. Une séance publiée propose aussi un lien
 vers sa propre date.
+
+Si le frontend est déployé avant l'API qui expose les références de programme,
+le calendrier reste accessible sans les programmes détaillés des séances de compétition.
 À la validation, le serveur revérifie les quotas puis publie le cycle en une transaction.
 L’occupation du calendrier ne bloque pas la publication. Les nouvelles séances spécifiques
 sont des créneaux `conditioning`, les autres des créneaux `wod`. La planification

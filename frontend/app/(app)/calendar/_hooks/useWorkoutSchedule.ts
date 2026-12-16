@@ -7,18 +7,13 @@ import { scheduleApi, CreateScheduleDto } from '@/services/schedule'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-function moveErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 409) {
-    try {
-      const body: unknown = JSON.parse(error.message)
-      if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
-        return body.message
-      }
-    } catch (parseError) {
-      if (!(parseError instanceof SyntaxError)) throw parseError
-    }
+function getApiErrorMessage(error: ApiError): unknown {
+  try {
+    const body: unknown = JSON.parse(error.message)
+    if (body && typeof body === 'object' && 'message' in body) return body.message
+  } catch (parseError) {
+    if (!(parseError instanceof SyntaxError)) throw parseError
   }
-  return 'Impossible de déplacer la séance'
 }
 
 export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
@@ -40,7 +35,13 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
     try {
       setLoading(true)
       setError(null)
-      const data = await activitiesApi.getUnified({ start_date, end_date, status, module: activityModule, include_race_programs })
+      const filters = { start_date, end_date, status, module: activityModule }
+      const data = await activitiesApi.getUnified({ ...filters, include_race_programs }).catch((error: unknown) => {
+        if (include_race_programs === undefined || !(error instanceof ApiError) || error.status !== 400) throw error
+        const messages = getApiErrorMessage(error)
+        if (!Array.isArray(messages) || !messages.includes('property include_race_programs should not exist')) throw error
+        return activitiesApi.getUnified(filters)
+      })
       if (!mountedRef.current) return
       setSchedules(data)
     } catch (err) {
@@ -48,6 +49,7 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
       setError(err as Error)
       console.error('Error fetching activities:', err)
       setSchedules([])
+      toast.error('Impossible de charger le calendrier', { id: 'calendar-load-error' })
     } finally {
       if (mountedRef.current) setLoading(false)
     }
@@ -78,16 +80,21 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
     pendingMoves.current.add(key)
     try {
       const api = source === 'scheduled_activities' ? activitiesApi : scheduleApi
-      await api.update(id, { scheduled_date: date })
+      const updated = await api.update(id, { scheduled_date: date })
       if (mountedRef.current) {
         setSchedules(previous => previous.map(activity =>
-          activity.id === id && activity._source === source ? { ...activity, scheduled_date: date } : activity
+          activity.id === id && activity._source === source
+            ? { ...activity, scheduled_date: date, status: updated.status }
+            : activity
         ))
         toast.success('Séance déplacée')
       }
       return true
     } catch (err) {
-      if (mountedRef.current) toast.error(moveErrorMessage(err))
+      if (mountedRef.current) {
+        const message = err instanceof ApiError && err.status === 409 ? getApiErrorMessage(err) : undefined
+        toast.error(typeof message === 'string' ? message : 'Impossible de déplacer la séance')
+      }
       return false
     } finally {
       pendingMoves.current.delete(key)

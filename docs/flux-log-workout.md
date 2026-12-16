@@ -67,6 +67,7 @@ Le travail technique suit un circuit à part :
 
 - La planification passe par la table `scheduled_activities` (type `skill`).
 - La progression se note depuis la page du programme (`/skills/[id]`), dans `skill_progress_logs`.
+- Si un créneau est créé ou déplacé à un jour déjà journalisé pour le même programme, le calendrier l'affiche comme terminé.
 
 > **Détail technique — enregistrement**
 >

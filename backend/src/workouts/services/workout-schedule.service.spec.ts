@@ -18,6 +18,7 @@ function builderResolving(rows: unknown[] | Error) {
     'select',
     'leftJoin',
     'join',
+    'forUpdate',
     'where',
     'whereNot',
     'whereIn',
@@ -46,6 +47,7 @@ async function buildService(results: (unknown[] | Error)[]) {
     return builder
   })
   knexMock.raw = jest.fn()
+  knexMock.transaction = jest.fn(callback => callback(knexMock))
 
   // Client Google simulé : aucun appel réseau
   const google = {
