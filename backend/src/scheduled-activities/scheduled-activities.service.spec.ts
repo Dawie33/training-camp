@@ -108,6 +108,7 @@ describe('ScheduledActivitiesService.findUnified', () => {
     knexMock
       .mockImplementationOnce(() => builderResolving([{ ...activityRow, activity_type: 'skill', activity_id: 'p1' }]))
       .mockImplementationOnce(() => builderResolving([]))
+      .mockImplementationOnce(() => builderResolving([]))
       .mockImplementationOnce(() => write)
     await expect(service.update('a1', 'user-1', { scheduled_date: '2026-10-07' })).rejects.toMatchObject({
       status: 409,
@@ -250,7 +251,34 @@ describe('ScheduledActivitiesService.update', () => {
     const { service, knexMock } = await buildService({ scheduled_activities: [activityRow] })
 
     await expect(service.update('a1', 'user-1', { scheduled_date: '2026-10-07' })).rejects.toThrow('déjà planifiée')
-    expect(knexMock).toHaveBeenCalledTimes(2)
+    expect(knexMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('déplace une séance du cycle sans créer de créneau ni interdire les séances du même type le même jour', async () => {
+    const race = { ...activityRow, from_race_cycle: true, title: 'Intervalles' }
+    const moved = { ...race, scheduled_date: pgDate(2026, 10, 8) }
+    const { service, knexMock, builders } = await buildService({ scheduled_activities: [moved] })
+    knexMock.mockImplementationOnce(() => builderResolving([race]))
+
+    await expect(service.update('a1', 'user-1', { scheduled_date: '2026-10-08' })).resolves.toMatchObject({
+      id: 'a1', scheduled_date: '2026-10-08', title: 'Intervalles', from_race_cycle: true,
+    })
+    expect(knexMock.mock.calls.filter(([table]: [string]) => table === 'scheduled_activities')).toHaveLength(2)
+    expect(builders.scheduled_activities.update).toHaveBeenCalledWith(
+      expect.objectContaining({ scheduled_date: '2026-10-08' })
+    )
+  })
+
+  it.each(['scheduled', 'completed'])('refuse de déplacer une séance %s hors de son calendrier autorisé', async status => {
+    const { service, builders } = await buildService({
+      scheduled_activities: [{ ...activityRow, status, from_race_cycle: true }],
+      'race_preparation_sessions as links': [{ id: 'prep' }],
+    })
+
+    await expect(service.update('a1', 'user-1', { scheduled_date: '2026-10-08' })).rejects.toThrow(
+      status === 'completed' ? 'séance terminée' : 'avant le jour de la compétition'
+    )
+    expect(builders.scheduled_activities.update).not.toHaveBeenCalled()
   })
 })
 
@@ -399,6 +427,7 @@ describe('ScheduledActivitiesService — synchronisation Google Agenda', () => {
       built.knexMock
         .mockImplementationOnce(() => builderResolving([syncedRow]))
         .mockImplementationOnce(() => builderResolving([]))
+        .mockImplementationOnce(() => builderResolving([]))
       return built
     }
 
@@ -422,6 +451,7 @@ describe('ScheduledActivitiesService — synchronisation Google Agenda', () => {
       const { service, knexMock, google } = await buildService({ scheduled_activities: [activityRow] })
       knexMock
         .mockImplementationOnce(() => builderResolving([activityRow]))
+        .mockImplementationOnce(() => builderResolving([]))
         .mockImplementationOnce(() => builderResolving([]))
 
       await service.update('a1', 'user-1', { scheduled_date: '2026-10-08' })

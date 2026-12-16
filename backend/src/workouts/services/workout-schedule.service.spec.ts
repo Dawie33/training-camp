@@ -17,6 +17,7 @@ function builderResolving(rows: unknown[] | Error) {
   for (const method of [
     'select',
     'leftJoin',
+    'join',
     'where',
     'whereNot',
     'whereIn',
@@ -182,8 +183,7 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
     const withDetails = { ...moved, workout_name: 'Fran', estimated_duration: 20 }
 
     it("déplace l'événement Google à la nouvelle date, en gardant la durée du workout", async () => {
-      // lecture, contrôle de conflit (vide), mise à jour, relecture avec la durée
-      const { service, google } = await buildService([[scheduleRow], [], [moved], [withDetails]])
+      const { service, google } = await buildService([[scheduleRow], [], [], [moved], [withDetails]])
 
       await service.update('s1', 'user-1', { scheduled_date: '2026-10-08' })
 
@@ -205,6 +205,7 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
       const { service, google } = await buildService([
         [notSynced],
         [],
+        [],
         [{ ...notSynced, scheduled_date: '2026-10-08' }],
       ])
 
@@ -214,10 +215,20 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
     })
 
     it('déplace la séance même si Google échoue', async () => {
-      const { service, google } = await buildService([[scheduleRow], [], [moved], [withDetails]])
+      const { service, google } = await buildService([[scheduleRow], [], [], [moved], [withDetails]])
       google.updateEvent.mockRejectedValue(new Error('Service Unavailable'))
 
       await expect(service.update('s1', 'user-1', { scheduled_date: '2026-10-08' })).resolves.toEqual(moved)
+    })
+
+    it('refuse de déplacer un workout rattaché le jour de la compétition ou après', async () => {
+      const { service, builders, google } = await buildService([[scheduleRow], [{ id: 'prep1' }]])
+      await expect(service.update('s1', 'user-1', { scheduled_date: '2026-10-08' })).rejects.toThrow(
+        'avant le jour de la compétition'
+      )
+      expect(builders[1].where).toHaveBeenCalledWith('links.workout_schedule_id', 's1')
+      expect(builders[1].where).toHaveBeenCalledWith('prep.competition_date', '<=', '2026-10-08')
+      expect(google.updateEvent).not.toHaveBeenCalled()
     })
   })
 

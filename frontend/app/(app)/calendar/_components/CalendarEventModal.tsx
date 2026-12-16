@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { RaceProgramReference } from '@/services/activities'
-import { Check, ExternalLink, FileDown, SkipForward, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ExternalLink, FileDown, SkipForward, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarRaceProgram } from './CalendarRaceProgram'
 import { statusColors } from './calendar-event-styles'
 
@@ -12,6 +14,14 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
   const onSkip = calendarEvent._onSkip as (() => void) | undefined
   const onDelete = calendarEvent._onDelete as (() => void) | undefined
   const onPrint = calendarEvent._onPrint as (() => void) | undefined
+  const onMove = calendarEvent._onMove as ((date: string) => Promise<void>) | undefined
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [date, setDate] = useState(String(calendarEvent.scheduled_date))
+  const dateInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (moveOpen) dateInput.current?.focus()
+  }, [moveOpen])
   const isSkill = module === 'skill'
   // Un jour de repos ne se logge pas et ne se « saute » pas : on peut seulement le supprimer
   const isRestDay = calendarEvent.session_type === 'rest'
@@ -74,6 +84,25 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
             <span className="text-foreground">{calendarEvent.duration as number} min</span>
           </div>
         )}
+        {onMove && moveOpen && (
+          <form className="flex flex-wrap items-end gap-2" onSubmit={async event => {
+            event.preventDefault()
+            setMoving(true)
+            try {
+              await onMove(date)
+            } finally {
+              setMoving(false)
+            }
+          }}>
+            <label className="grid gap-1 text-sm">
+              Nouvelle date
+              <Input ref={dateInput} type="date" required value={date} onChange={event => setDate(event.target.value)} />
+            </label>
+            <Button size="sm" type="submit" disabled={moving || !date || date === calendarEvent.scheduled_date}>
+              {moving ? 'Déplacement…' : 'Enregistrer la date'}
+            </Button>
+          </form>
+        )}
         {/* Détails spécifiques Skill */}
         {isSkill && skillStepTitle && (
           <div className="flex items-start gap-2 text-sm">
@@ -99,6 +128,12 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
 
       {/* Actions */}
       <div className={`flex flex-wrap gap-2 pt-3 border-t ${c.border}`}>
+        {onMove && (
+          <Button size="sm" type="button" variant="outline" aria-expanded={moveOpen} onClick={() => setMoveOpen(!moveOpen)}>
+            <CalendarDays className="mr-1 size-3.5" />
+            Déplacer
+          </Button>
+        )}
         {status === 'scheduled' && !isRestDay && (
           <>
             {isSkill && skillProgramId && (

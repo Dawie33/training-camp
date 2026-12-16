@@ -48,7 +48,7 @@ export function useCalendarPage(initialDate: string | null) {
   const [selectedEvent, setSelectedEvent] = useState<Record<string, unknown> | null>(null)
   const [eventsService] = useState(() => createEventsServicePlugin())
 
-  const { schedules, loading, createSchedule, refetch, updateSchedule, deleteSchedule, markAsCompleted, markAsSkipped } =
+  const { schedules, loading, createSchedule, refetch, moveSchedule, deleteSchedule, markAsCompleted, markAsSkipped } =
     useWorkoutSchedule({ include_race_programs: true })
 
   // Google Calendar status + OAuth callback
@@ -127,10 +127,14 @@ export function useCalendarPage(initialDate: string | null) {
         session_data: schedule.session_data,
         _source: schedule._source,
         race_programs: schedule.race_programs,
-        ...(schedule.from_race_cycle && { from_race_cycle: true, _options: { disableDND: true } }),
+        ...(schedule.status === 'completed' && { _options: { disableDND: true } }),
         skill_program_id: schedule.skill_program_id,
         skill_step_title: schedule.skill_step_title,
         skill_progress: schedule.skill_progress,
+        _onMove: schedule.status !== 'completed' ? async (date: string) => {
+          if (date === schedule.scheduled_date) return
+          if (await moveSchedule(schedule.id, schedule._source, date)) setSelectedEvent(null)
+        } : undefined,
         _onComplete: () => { markAsCompleted(schedule.id); setSelectedEvent(null) },
         _onSkip: () => { markAsSkipped(schedule.id); setSelectedEvent(null) },
         _onDelete: () => {
@@ -148,7 +152,7 @@ export function useCalendarPage(initialDate: string | null) {
         } : undefined,
       }
     })
-  }, [markAsCompleted, markAsSkipped, deleteSchedule])
+  }, [markAsCompleted, markAsSkipped, deleteSchedule, moveSchedule])
 
   const calendar = useCalendarApp({
     locale: 'fr-FR',
@@ -172,16 +176,15 @@ export function useCalendarPage(initialDate: string | null) {
         setSelectedDate(d)
         setDateActionOpen(true)
       },
-      onEventUpdate: (updatedEvent: Record<string, unknown>) => {
-        if (updatedEvent.from_race_cycle) return
-        const start = updatedEvent.start as Temporal.PlainDate | Temporal.ZonedDateTime
-        let dateStr: string
-        if ('toPlainDate' in start) {
-          dateStr = start.toPlainDate().toString()
-        } else {
-          dateStr = start.toString()
+      onBeforeEventUpdateAsync: (previous, next) => {
+        const source = previous._source
+        if (source !== 'scheduled_activities' && source !== 'workout_schedule') {
+          toast.error('Impossible de déplacer ce créneau')
+          return Promise.resolve(false)
         }
-        updateSchedule(updatedEvent.id as string, { scheduled_date: dateStr })
+        const date = 'toPlainDate' in next.start ? next.start.toPlainDate().toString() : next.start.toString()
+        if (previous.status === 'completed' || previous.scheduled_date === date) return Promise.resolve(false)
+        return moveSchedule(String(previous.id), source, date)
       },
     },
   })

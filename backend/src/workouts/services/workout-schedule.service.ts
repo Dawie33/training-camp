@@ -4,6 +4,7 @@ import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
 import { isUniqueViolation } from 'src/common/utils/postgres-errors'
 import { GoogleCalendarService } from '../../google-calendar/google-calendar.service'
+import { assertBeforeLinkedCompetitions } from '../../race-kit/race-session-date'
 import { CreateScheduleDto, ScheduleQueryDto, UpdateScheduleDto } from '../dto/schedule.dto'
 import { applyVisibility } from './workout-visibility'
 import type { ScheduleRow } from '../types/workout-schedule.types'
@@ -339,10 +340,15 @@ export class WorkoutScheduleService {
     }
 
     // existing.scheduled_date est un objet Date (colonne date) : on compare les jours, pas les types
-    const dateChanged = !!data.scheduled_date && toDateOnly(data.scheduled_date) !== toDateOnly(existing.scheduled_date)
+    const newDate = data.scheduled_date
+    const dateChanged = !!newDate && toDateOnly(newDate) !== toDateOnly(existing.scheduled_date)
 
     // Si on change la date, vérifier qu'il n'y a pas de conflit
-    if (dateChanged) {
+    if (dateChanged && newDate) {
+      if (existing.status === 'completed') {
+        throw new ConflictException('Une séance terminée ne peut pas être déplacée')
+      }
+      await assertBeforeLinkedCompetitions(this.knex, userId, 'workout_schedule_id', id, newDate)
       const conflict = await this.knex('user_workout_schedule')
         .where('user_id', userId)
         .where('scheduled_date', data.scheduled_date)
@@ -354,9 +360,11 @@ export class WorkoutScheduleService {
       }
     }
 
-    const [schedule] = await this.knex('user_workout_schedule')
+    const update = this.knex('user_workout_schedule')
       .where('id', id)
       .where('user_id', userId)
+    if (dateChanged) update.whereNot('status', 'completed')
+    const [schedule] = await update
       .update({
         scheduled_date: data.scheduled_date ?? existing.scheduled_date,
         status: data.status ?? existing.status,
@@ -366,6 +374,10 @@ export class WorkoutScheduleService {
         updated_at: new Date(),
       })
       .returning('*')
+
+    if (!schedule) {
+      throw new ConflictException('La séance a changé ; rechargez le calendrier avant de la modifier')
+    }
 
     if (dateChanged && existing.google_event_id) {
       await this.moveGoogleEvent(id, userId, existing.google_event_id, data.scheduled_date as string)

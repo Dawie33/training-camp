@@ -2,15 +2,31 @@
 
 import { toLocalDateString } from '@/lib/date-only'
 import { activitiesApi, UnifiedActivity, UnifiedActivityQueryParams } from '@/services/activities'
-import { scheduleApi, CreateScheduleDto, UpdateScheduleDto } from '@/services/schedule'
+import { ApiError } from '@/services/apiClient'
+import { scheduleApi, CreateScheduleDto } from '@/services/schedule'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+
+function moveErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 409) {
+    try {
+      const body: unknown = JSON.parse(error.message)
+      if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+        return body.message
+      }
+    } catch (parseError) {
+      if (!(parseError instanceof SyntaxError)) throw parseError
+    }
+  }
+  return 'Impossible de déplacer la séance'
+}
 
 export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
   const [schedules, setSchedules] = useState<UnifiedActivity[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const mountedRef = useRef(true)
+  const pendingMoves = useRef(new Set<string>())
 
   useEffect(() => {
     mountedRef.current = true
@@ -56,17 +72,27 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
     }
   }
 
-  const updateSchedule = async (id: string, data: UpdateScheduleDto) => {
+  const moveSchedule = useCallback(async (id: string, source: UnifiedActivity['_source'], date: string) => {
+    const key = `${source}:${id}`
+    if (pendingMoves.current.has(key)) return false
+    pendingMoves.current.add(key)
     try {
-      const updated = await scheduleApi.update(id, data)
-      await fetchSchedules()
-      toast.success('Planification mise à jour')
-      return updated
+      const api = source === 'scheduled_activities' ? activitiesApi : scheduleApi
+      await api.update(id, { scheduled_date: date })
+      if (mountedRef.current) {
+        setSchedules(previous => previous.map(activity =>
+          activity.id === id && activity._source === source ? { ...activity, scheduled_date: date } : activity
+        ))
+        toast.success('Séance déplacée')
+      }
+      return true
     } catch (err) {
-      toast.error('Erreur lors de la mise à jour')
-      throw err
+      if (mountedRef.current) toast.error(moveErrorMessage(err))
+      return false
+    } finally {
+      pendingMoves.current.delete(key)
     }
-  }
+  }, [])
 
   const deleteSchedule = async (id: string) => {
     try {
@@ -130,7 +156,7 @@ export function useWorkoutSchedule(params?: UnifiedActivityQueryParams) {
     count: schedules.length,
     refetch: fetchSchedules,
     createSchedule,
-    updateSchedule,
+    moveSchedule,
     deleteSchedule,
     markAsCompleted,
     markAsSkipped,

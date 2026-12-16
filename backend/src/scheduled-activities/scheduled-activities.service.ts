@@ -4,6 +4,7 @@ import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
 import { isUniqueViolation } from 'src/common/utils/postgres-errors'
 import { GoogleCalendarService } from '../google-calendar/google-calendar.service'
+import { assertBeforeLinkedCompetitions } from '../race-kit/race-session-date'
 import {
   CreateScheduledActivityDto,
   UnifiedActivityQueryDto,
@@ -397,17 +398,23 @@ export class ScheduledActivitiesService {
     }
 
     // existing.scheduled_date est un objet Date (colonne date) : on compare les jours, pas les types
-    const dateChanged = !!data.scheduled_date && toDateOnly(data.scheduled_date) !== toDateOnly(existing.scheduled_date)
-    if (dateChanged && existing.from_race_cycle) {
-      throw new ConflictException('La date d’une séance du cycle publié ne peut pas être modifiée')
-    }
+    const newDate = data.scheduled_date
+    const dateChanged = !!newDate && toDateOnly(newDate) !== toDateOnly(existing.scheduled_date)
     const programChanged = !!data.activity_id && data.activity_id !== existing.activity_id
 
     if (existing.activity_type === 'skill' && existing.status === 'completed' && (dateChanged || programChanged)) {
       throw new ConflictException('Une seance de skill terminee ne peut pas changer de date ou de programme')
     }
 
-    if (dateChanged) {
+    if (dateChanged && existing.status === 'completed') {
+      throw new ConflictException('Une séance terminée ne peut pas être déplacée')
+    }
+
+    if (dateChanged && newDate) {
+      await assertBeforeLinkedCompetitions(this.knex, userId, 'scheduled_activity_id', id, newDate)
+    }
+
+    if (dateChanged && !existing.from_race_cycle) {
       const conflict = await this.knex('scheduled_activities')
         .where('user_id', userId)
         .where('scheduled_date', data.scheduled_date)
@@ -422,7 +429,7 @@ export class ScheduledActivitiesService {
 
     const [row] = await this.rejectDuplicate(existing.activity_type, () => {
       const update = this.knex('scheduled_activities').where('id', id).where('user_id', userId)
-      if (existing.activity_type === 'skill' && (dateChanged || programChanged)) {
+      if (dateChanged || (existing.activity_type === 'skill' && programChanged)) {
         update.whereNot('status', 'completed')
       }
       return update

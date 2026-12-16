@@ -68,8 +68,11 @@ Elle demande un effort cible, une progression des séances clés et un critère 
 de charge quand il n’existe pas de repère comparable.
 
 L’aperçu ne modifie pas le calendrier. Les consignes sont modifiables, mais les
-dates proposées sont publiées telles quelles. Après validation, la programmation
-est verrouillée et les créneaux créés par le cycle ne sont pas déplaçables.
+dates proposées sont publiées telles quelles. Après validation, le contenu de la
+programmation est en lecture seule. Une séance non terminée peut être déplacée
+dans le calendrier par glisser-déposer ou via le bouton **Déplacer**. Elle doit
+rester avant le jour de la compétition et conserve ses consignes et sa semaine
+d’origine dans le programme. Le suivi hebdomadaire utilise sa nouvelle date.
 « Ouvrir le calendrier » affiche le mois de la prochaine séance, ou celui de la
 dernière si elles sont toutes passées. Une séance publiée propose aussi un lien
 vers sa propre date.
