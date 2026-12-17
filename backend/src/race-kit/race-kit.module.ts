@@ -58,6 +58,15 @@ export class RacePreparationController {
     return this.sessions.list(user.id, id)
   }
 
+  @Get(':id/sessions/:linkId/program')
+  getSessionProgram(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('linkId', ParseUUIDPipe) linkId: string
+  ) {
+    return this.sessions.getProgram(user.id, id, linkId)
+  }
+
   @Patch(':id/sessions/:linkId/result')
   recordSession(
     @CurrentUser() user: AuthenticatedUser,

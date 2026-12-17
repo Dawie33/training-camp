@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { racePreparationsApi, type RaceCyclePreview, type RaceCycleSession, type RaceSession } from '@/services/race-preparations'
+import { raceCalendarHref, raceCalendarOverviewHref } from '../calendar-link'
 import { formatRaceDate } from '../format-date'
 import { Loader2 } from 'lucide-react'
-import { SessionProgram } from './session-program'
+import { SessionProgram } from '@/components/race-kit/session-program'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 
@@ -36,6 +37,9 @@ export function PreparationSessions({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const today = new Intl.DateTimeFormat('fr-CA', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
 
   useEffect(() => {
     if (!cyclePublished) return
@@ -130,7 +134,12 @@ export function PreparationSessions({
       <h2 className="text-xl font-semibold">Programmation</h2>
       {cyclePublished ? (
         <>
-          <p>Cycle publié. <Link className="underline" href="/calendar">Ouvrir le calendrier</Link></p>
+          <p>
+            Cycle publié.{' '}
+            {publishedSessions && <Link className="underline" href={raceCalendarOverviewHref(
+              publishedSessions.map(({ activity }) => activity.scheduled_date), today
+            )}>Ouvrir le calendrier</Link>}
+          </p>
           <Dialog open={confirmDelete} onOpenChange={open => { if (!busy) { setError(''); setConfirmDelete(open) } }}>
             <DialogTrigger asChild><Button variant="destructive">Supprimer le programme</Button></DialogTrigger>
             <DialogContent>
@@ -230,9 +239,6 @@ export function PreparationSessions({
                   ? session.weekStart === week.start
                   : days.includes(session.scheduled_date))
                 .sort((a, b) => a.session.scheduled_date.localeCompare(b.session.scheduled_date))
-              const today = new Intl.DateTimeFormat('fr-CA', {
-                timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
-              }).format(new Date())
               const active = sessions.find(({ index }) => index === selectedSession)
                 ?? sessions.find(({ session }) => session.scheduled_date === today)
                 ?? sessions[0]
@@ -263,6 +269,9 @@ export function PreparationSessions({
                   <legend className="sr-only">{session.details.title}</legend>
                   <p className="font-semibold">{session.details.title}</p>
                   <p className="text-sm text-muted-foreground">{session.label} · {session.details.duration} min</p>
+                  {!preview && <Link className="text-sm underline" href={raceCalendarHref(session.scheduled_date)}>
+                    Voir cette séance dans le calendrier
+                  </Link>}
                   <details open>
                     <summary className="cursor-pointer rounded-md bg-muted/50 px-3 py-3 text-sm font-semibold">Détail de la séance</summary>
                     <SessionProgram details={session.details}>

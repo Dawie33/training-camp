@@ -4,12 +4,13 @@ import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
 import { isUniqueViolation } from 'src/common/utils/postgres-errors'
 import { GoogleCalendarService } from '../google-calendar/google-calendar.service'
+import { assertBeforeLinkedCompetitions } from '../race-kit/race-session-date'
 import {
   CreateScheduledActivityDto,
   UnifiedActivityQueryDto,
   UpdateScheduledActivityDto,
 } from './dto/scheduled-activity.dto'
-import { UnifiedActivity } from './types/unified-activity.type'
+import { RaceProgramReference, UnifiedActivity } from './types/unified-activity.type'
 
 const ACTIVITY_LABELS: Record<string, string> = { skill: 'Skill', wod: 'WOD', conditioning: 'Conditioning' }
 
@@ -122,12 +123,23 @@ export class ScheduledActivitiesService {
     return this.toUnifiedActivity(row, skill)
   }
 
-  /** Vérifie que le programme de skill appartient à l'utilisateur (404 sinon, sans dire qu'il existe). */
-  private async assertOwnsSkillProgram(userId: string, programId: string): Promise<void> {
-    const program = await this.knex('skill_programs').where('id', programId).where('user_id', userId).first()
+  private async lockSkillProgram(trx: Knex.Transaction, userId: string, programId: string): Promise<void> {
+    const program = await trx('skill_programs').where({ id: programId, user_id: userId }).forUpdate().first('id')
     if (!program) {
       throw new NotFoundException('Programme de skill non trouvé')
     }
+  }
+
+  private async hasSkillLog(trx: Knex.Transaction, userId: string, programId: string, date: string): Promise<boolean> {
+    const log = await trx('skill_progress_logs')
+      .join('skill_program_steps', 'skill_program_steps.id', 'skill_progress_logs.step_id')
+      .where({
+        'skill_program_steps.program_id': programId,
+        'skill_progress_logs.user_id': userId,
+        'skill_progress_logs.session_date': toDateOnly(date),
+      })
+      .first('skill_progress_logs.id')
+    return !!log
   }
 
   /**
@@ -244,8 +256,39 @@ export class ScheduledActivitiesService {
       }
     }
 
+    if (query.include_race_programs === 'true' && activities.length > 0) {
+      await this.addRaceProgramReferences(userId, activities)
+    }
+
     // Tri global par date
     return activities.sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))
+  }
+
+  private async addRaceProgramReferences(userId: string, activities: UnifiedActivity[]) {
+    const links = await this.knex<
+      RaceProgramReference & { scheduled_activity_id: string | null; workout_schedule_id: string | null }
+    >('race_preparation_sessions as links')
+      .join('race_preparations as prep', 'prep.id', 'links.preparation_id')
+      .where('prep.user_id', userId)
+      .whereNotNull('links.program')
+      .select(
+        'links.id as link_id',
+        'links.preparation_id',
+        'prep.name as preparation_name',
+        'links.scheduled_activity_id',
+        'links.workout_schedule_id'
+      )
+      .orderBy('prep.name')
+      .orderBy('links.id')
+
+    const bySourceAndId = new Map(activities.map(activity => [`${activity._source}:${activity.id}`, activity]))
+    for (const { scheduled_activity_id, workout_schedule_id, ...reference } of links) {
+      const key = scheduled_activity_id
+        ? `scheduled_activities:${scheduled_activity_id}`
+        : `workout_schedule:${workout_schedule_id}`
+      const activity = bySourceAndId.get(key)
+      if (activity) (activity.race_programs ??= []).push(reference)
+    }
   }
 
   /**
@@ -293,19 +336,11 @@ export class ScheduledActivitiesService {
         }
         return transaction ? write(transaction) : db.transaction(write)
       }
+      const programId = data.activity_id
       return db.transaction(async trx => {
-        const program = await trx('skill_programs').where({ id: data.activity_id, user_id: userId }).forUpdate().first()
-        if (!program) throw new NotFoundException('Programme de skill non trouvé')
-
-        const log = await trx('skill_progress_logs')
-          .join('skill_program_steps', 'skill_program_steps.id', 'skill_progress_logs.step_id')
-          .where({
-            'skill_program_steps.program_id': data.activity_id,
-            'skill_progress_logs.user_id': userId,
-            'skill_progress_logs.session_date': toDateOnly(data.scheduled_date),
-          })
-          .first('skill_progress_logs.id')
-        const rows = await insert(trx, log ? 'completed' : 'scheduled')
+        await this.lockSkillProgram(trx, userId, programId)
+        const logged = await this.hasSkillLog(trx, userId, programId, data.scheduled_date)
+        const rows = await insert(trx, logged ? 'completed' : 'scheduled')
         if (link) await link(trx, rows[0].id)
         return rows
       })
@@ -347,74 +382,72 @@ export class ScheduledActivitiesService {
    * Met à jour une activité planifiée (nouveaux modules uniquement)
    */
   async update(id: string, userId: string, data: UpdateScheduledActivityDto): Promise<UnifiedActivity> {
-    const existing = await this.knex('scheduled_activities').where('id', id).where('user_id', userId).first()
+    const newDate = data.scheduled_date ?? undefined
+    const { row, googleEventId } = await this.knex.transaction(async trx => {
+      const slot = () => trx('scheduled_activities').where({ id, user_id: userId })
+      const schedulePatch = newDate !== undefined || data.activity_id != null
+      const initial = schedulePatch ? await slot().first('activity_type', 'activity_id') : undefined
+      if (schedulePatch && !initial) throw new NotFoundException('Activité non trouvée')
 
-    if (!existing) {
-      throw new NotFoundException('Activité non trouvée')
-    }
-    if (
-      existing.activity_type === 'skill' &&
-      (data.activity_id ?? existing.activity_id) &&
-      data.status === 'completed'
-    ) {
-      throw new BadRequestException('Enregistrez la seance dans le journal du programme de skill')
-    }
-
-    // Sans ce contrôle, un PATCH pouvait relier l'activité au programme d'un autre utilisateur
-    if (existing.activity_type === 'skill' && data.activity_id && data.activity_id !== existing.activity_id) {
-      await this.assertOwnsSkillProgram(userId, data.activity_id)
-    }
-
-    // existing.scheduled_date est un objet Date (colonne date) : on compare les jours, pas les types
-    const dateChanged = !!data.scheduled_date && toDateOnly(data.scheduled_date) !== toDateOnly(existing.scheduled_date)
-    if (dateChanged && existing.from_race_cycle) {
-      throw new ConflictException('La date d’une séance du cycle publié ne peut pas être modifiée')
-    }
-    const programChanged = !!data.activity_id && data.activity_id !== existing.activity_id
-
-    if (existing.activity_type === 'skill' && existing.status === 'completed' && (dateChanged || programChanged)) {
-      throw new ConflictException('Une seance de skill terminee ne peut pas changer de date ou de programme')
-    }
-
-    if (dateChanged) {
-      const conflict = await this.knex('scheduled_activities')
-        .where('user_id', userId)
-        .where('scheduled_date', data.scheduled_date)
-        .where('activity_type', existing.activity_type)
-        .whereNot('id', id)
-        .first()
-
-      if (conflict) {
-        throw alreadyScheduled(existing.activity_type)
+      const programId = initial?.activity_type === 'skill' ? data.activity_id ?? initial.activity_id : null
+      if (programId && (newDate !== undefined || programId !== initial?.activity_id)) {
+        // Le journal verrouille d'abord le programme, puis ses créneaux.
+        await this.lockSkillProgram(trx, userId, programId)
       }
-    }
 
-    const [row] = await this.rejectDuplicate(existing.activity_type, () => {
-      const update = this.knex('scheduled_activities').where('id', id).where('user_id', userId)
-      if (existing.activity_type === 'skill' && (dateChanged || programChanged)) {
-        update.whereNot('status', 'completed')
+      const existing = await slot().forUpdate().first()
+      if (!existing) throw new NotFoundException('Activité non trouvée')
+      if (initial?.activity_type === 'skill' && initial.activity_id !== existing.activity_id) {
+        throw new ConflictException('Le programme de la séance a changé ; rechargez le calendrier')
       }
-      return update
-        .update({
-          scheduled_date: data.scheduled_date ?? existing.scheduled_date,
-          status: data.status ?? existing.status,
-          activity_id: data.activity_id ?? existing.activity_id,
-          location: data.location ?? existing.location,
-          notes: data.notes ?? existing.notes,
-          updated_at: new Date(),
-        })
-        .returning('*')
+      const linkedProgramId = existing.activity_type === 'skill' ? data.activity_id ?? existing.activity_id : null
+      if (linkedProgramId && data.status === 'completed') {
+        throw new BadRequestException('Enregistrez la seance dans le journal du programme de skill')
+      }
+
+      const dateChanged = newDate !== undefined && toDateOnly(newDate) !== toDateOnly(existing.scheduled_date)
+      const programChanged = data.activity_id != null && data.activity_id !== existing.activity_id
+      if (existing.status === 'completed') {
+        if (existing.activity_type === 'skill' && (dateChanged || programChanged)) {
+          throw new ConflictException('Une seance de skill terminee ne peut pas changer de date ou de programme')
+        }
+        if (dateChanged) throw new ConflictException('Une séance terminée ne peut pas être déplacée')
+      }
+
+      if (dateChanged) {
+        await assertBeforeLinkedCompetitions(trx, userId, 'scheduled_activity_id', id, newDate)
+        if (!existing.from_race_cycle) {
+          const conflict = await trx('scheduled_activities')
+            .where({ user_id: userId, scheduled_date: newDate, activity_type: existing.activity_type })
+            .whereNot('id', id)
+            .first()
+
+          if (conflict) throw alreadyScheduled(existing.activity_type)
+        }
+      }
+
+      const logged = dateChanged && linkedProgramId && (await this.hasSkillLog(trx, userId, linkedProgramId, newDate))
+      const [row] = await this.rejectDuplicate(existing.activity_type, () =>
+        slot()
+          .update({
+            scheduled_date: newDate ?? existing.scheduled_date,
+            status: logged ? 'completed' : data.status ?? existing.status,
+            activity_id: data.activity_id ?? existing.activity_id,
+            location: data.location ?? existing.location,
+            notes: data.notes ?? existing.notes,
+            updated_at: new Date(),
+          })
+          .returning('*')
+      )
+      return { row, googleEventId: dateChanged || programChanged ? existing.google_event_id : null }
     })
-    if (!row) {
-      throw new ConflictException('La seance a change ; rechargez le calendrier avant de la modifier')
-    }
 
     const activity = await this.enrichOne(row)
 
     // Date ou programme de skill changé : l'événement Google suit (silencieux en cas d'erreur Google)
-    if ((dateChanged || programChanged) && existing.google_event_id) {
+    if (googleEventId) {
       await this.googleCalendarService
-        .updateEvent(userId, existing.google_event_id, { name: activity.title, scheduledDate: activity.scheduled_date })
+        .updateEvent(userId, googleEventId, { name: activity.title, scheduledDate: activity.scheduled_date })
         .catch(() => undefined)
     }
 

@@ -1,8 +1,9 @@
 import type { RaceSession } from '@/services/race-preparations'
 import Link from 'next/link'
+import { raceCalendarOverviewHref } from '../calendar-link'
 import { compareCompetitionTimes } from '../competition-performance'
 import { formatRaceDate } from '../format-date'
-import { SessionProgram } from './session-program'
+import { SessionProgram } from '@/components/race-kit/session-program'
 
 const dayMs = 86_400_000
 const formatTime = (seconds: number) => `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`
@@ -81,7 +82,9 @@ export function PreparationProgress({ competitionDate, sessions }: {
       <h3 className="font-semibold">Suivi des séances</h3>
       <p>{days > 0 ? `J−${days} avant la compétition` : days === 0 ? 'Jour J' : 'Compétition passée'}</p>
       <p className="text-sm">{counts.Réalisée} réalisées · {counts.Prévue} prévues · {counts.Manquée} manquées</p>
-      <Link href="/calendar" className="underline">Ouvrir le calendrier</Link>
+      <Link href={raceCalendarOverviewHref(sessions.map(({ activity }) => activity.scheduled_date), today)} className="underline">
+        Ouvrir le calendrier
+      </Link>
       {weeks.size === 0 && <p>Aucune séance rattachée.</p>}
       {weeks.size > 0 && <details className="space-y-2">
       <summary className="cursor-pointer font-medium">Voir le détail des semaines ({weeks.size})</summary>

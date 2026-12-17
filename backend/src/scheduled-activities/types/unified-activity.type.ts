@@ -1,6 +1,12 @@
 export type ActivityModule = 'crossfit' | 'skill' | 'wod' | 'conditioning'
 export type ActivityStatus = 'scheduled' | 'completed' | 'skipped' | 'rescheduled'
 
+export interface RaceProgramReference {
+  preparation_id: string
+  preparation_name: string
+  link_id: string
+}
+
 /**
  * Vue unifiée d'une activité planifiée, quelle que soit sa source
  * (user_workout_schedule pour CrossFit, scheduled_activities pour les autres modules).
@@ -10,6 +16,7 @@ export type ActivityStatus = 'scheduled' | 'completed' | 'skipped' | 'reschedule
  */
 export interface UnifiedActivity {
   from_race_cycle?: boolean
+  race_programs?: RaceProgramReference[]
   id: string
   user_id: string
   scheduled_date: string

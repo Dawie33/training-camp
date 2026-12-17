@@ -48,6 +48,10 @@ export class UpdateScheduledActivityDto {
 
 export class UnifiedActivityQueryDto {
   @IsOptional()
+  @IsIn(['true', 'false'])
+  include_race_programs?: 'true' | 'false'
+
+  @IsOptional()
   @IsDateString()
   start_date?: string
 

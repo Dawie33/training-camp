@@ -4,6 +4,7 @@ import { InjectModel } from 'nest-knexjs'
 import { toDateOnly } from 'src/common/utils/date-only'
 import { isUniqueViolation } from 'src/common/utils/postgres-errors'
 import { GoogleCalendarService } from '../../google-calendar/google-calendar.service'
+import { assertBeforeLinkedCompetitions } from '../../race-kit/race-session-date'
 import { CreateScheduleDto, ScheduleQueryDto, UpdateScheduleDto } from '../dto/schedule.dto'
 import { applyVisibility } from './workout-visibility'
 import type { ScheduleRow } from '../types/workout-schedule.types'
@@ -313,62 +314,64 @@ export class WorkoutScheduleService {
    * @returns La planification mise à jour
    */
   async update(id: string, userId: string, data: UpdateScheduleDto) {
-    // Vérifier que la planification existe et appartient à l'utilisateur
-    const existing = await this.knex('user_workout_schedule').where('id', id).where('user_id', userId).first()
-
-    if (!existing) {
-      throw new NotFoundException('Planification non trouvée')
-    }
-
-    if (data.completed_session_id) {
-      const session = await this.knex('workout_sessions')
-        .where({ id: data.completed_session_id, user_id: userId })
-        .first()
-      if (!session) throw new NotFoundException('Session non trouvée')
-      const isUnboundBoxSession =
-        existing.session_type === 'box_session' && !existing.workout_id && !existing.personalized_workout_id
-      if (
-        !session.completed_at ||
-        existing.session_type === 'rest' ||
-        (!isUnboundBoxSession &&
-          ((session.workout_id ?? null) !== (existing.workout_id ?? null) ||
-            (session.personalized_workout_id ?? null) !== (existing.personalized_workout_id ?? null)))
-      ) {
-        throw new BadRequestException('La séance terminée doit correspondre au workout planifié')
+    const newDate = data.scheduled_date ?? undefined
+    const { schedule, googleEventId } = await this.knex.transaction(async trx => {
+      const existing = await trx('user_workout_schedule').where({ id, user_id: userId }).forUpdate().first()
+      if (!existing) {
+        throw new NotFoundException('Planification non trouvée')
       }
-    }
 
-    // existing.scheduled_date est un objet Date (colonne date) : on compare les jours, pas les types
-    const dateChanged = !!data.scheduled_date && toDateOnly(data.scheduled_date) !== toDateOnly(existing.scheduled_date)
-
-    // Si on change la date, vérifier qu'il n'y a pas de conflit
-    if (dateChanged) {
-      const conflict = await this.knex('user_workout_schedule')
-        .where('user_id', userId)
-        .where('scheduled_date', data.scheduled_date)
-        .whereNot('id', id)
-        .first()
-
-      if (conflict) {
-        throw new ConflictException('Un workout est déjà planifié pour cette date')
+      if (data.completed_session_id) {
+        const session = await trx('workout_sessions')
+          .where({ id: data.completed_session_id, user_id: userId })
+          .first()
+        if (!session) throw new NotFoundException('Session non trouvée')
+        const isUnboundBoxSession =
+          existing.session_type === 'box_session' && !existing.workout_id && !existing.personalized_workout_id
+        if (
+          !session.completed_at ||
+          existing.session_type === 'rest' ||
+          (!isUnboundBoxSession &&
+            ((session.workout_id ?? null) !== (existing.workout_id ?? null) ||
+              (session.personalized_workout_id ?? null) !== (existing.personalized_workout_id ?? null)))
+        ) {
+          throw new BadRequestException('La séance terminée doit correspondre au workout planifié')
+        }
       }
-    }
 
-    const [schedule] = await this.knex('user_workout_schedule')
-      .where('id', id)
-      .where('user_id', userId)
-      .update({
-        scheduled_date: data.scheduled_date ?? existing.scheduled_date,
-        status: data.status ?? existing.status,
-        completed_session_id: data.completed_session_id ?? existing.completed_session_id,
-        location: data.location ?? existing.location,
-        notes: data.notes ?? existing.notes,
-        updated_at: new Date(),
-      })
-      .returning('*')
+      const dateChanged = newDate !== undefined && toDateOnly(newDate) !== toDateOnly(existing.scheduled_date)
+      if (dateChanged) {
+        if (existing.status === 'completed') {
+          throw new ConflictException('Une séance terminée ne peut pas être déplacée')
+        }
+        await assertBeforeLinkedCompetitions(trx, userId, 'workout_schedule_id', id, newDate)
+        const conflict = await trx('user_workout_schedule')
+          .where({ user_id: userId, scheduled_date: newDate })
+          .whereNot('id', id)
+          .first()
 
-    if (dateChanged && existing.google_event_id) {
-      await this.moveGoogleEvent(id, userId, existing.google_event_id, data.scheduled_date as string)
+        if (conflict) {
+          throw new ConflictException('Un workout est déjà planifié pour cette date')
+        }
+      }
+
+      const [schedule] = await trx('user_workout_schedule')
+        .where({ id, user_id: userId })
+        .update({
+          scheduled_date: newDate ?? existing.scheduled_date,
+          status: data.status ?? existing.status,
+          completed_session_id: data.completed_session_id ?? existing.completed_session_id,
+          location: data.location ?? existing.location,
+          notes: data.notes ?? existing.notes,
+          updated_at: new Date(),
+        })
+        .returning('*')
+
+      return { schedule, googleEventId: dateChanged ? existing.google_event_id : null }
+    })
+
+    if (googleEventId && newDate) {
+      await this.moveGoogleEvent(id, userId, googleEventId, newDate)
     }
 
     return schedule

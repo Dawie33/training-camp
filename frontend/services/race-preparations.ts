@@ -10,9 +10,10 @@ export type RaceSessionDetails = {
   movementTips?: { movement: string; tip: string }[]
   effort: string; recovery: string; alternative: string; tracking: string
 }
+export type RaceSessionProgram = RaceSessionDetails & { week: RaceWeek; instructions: string }
 export type RaceSession = {
   id: string; activity: UnifiedActivity; actual: string | null; feeling: string | null
-  program: (RaceSessionDetails & { week: RaceWeek; instructions: string }) | null
+  program: RaceSessionProgram | null
   log: {
     notes: string | null
     completedAt: string
@@ -74,6 +75,8 @@ export const racePreparationsApi = {
   update: (id: string, data: Partial<RacePreparationFields>) =>
     apiClient.patch<RacePreparation>(`${endpoint}/${id}`, data),
   listSessions: (id: string) => apiClient.get<RaceSession[]>(`${endpoint}/${id}/sessions`),
+  getSessionProgram: (id: string, linkId: string) =>
+    apiClient.get<RaceSessionProgram>(`${endpoint}/${id}/sessions/${linkId}/program`),
   saveStrategy: (id: string, strategy: RaceStrategy) =>
     apiClient.patch<RacePreparation>(`${endpoint}/${id}/strategy`, strategy),
   saveReview: (id: string, review: RaceReview) =>
