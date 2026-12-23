@@ -80,8 +80,7 @@ Le travail technique suit un circuit à part :
 > à l'athlète et correspondre au workout ; un jour Box sans workout précis accepte celui réellement fait.
 > Supprimer la séance remet son créneau au statut « scheduled ».
 >
-> Une session peut référencer un `workout_id` visible (catalogue) ou un `personalized_workout_id`
-> appartenant à l'athlète, jamais les deux. Le log libre sans référence reste possible pour
+> Une session peut référencer un `workout_id` visible par l'athlète. Le log libre sans référence reste possible pour
 > les usages historiques. Les appels séparés démarrer/compléter restent compatibles pour les autres clients.
 
 > **Historique des benchmarks**

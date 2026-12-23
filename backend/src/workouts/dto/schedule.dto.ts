@@ -9,10 +9,6 @@ export class CreateScheduleDto {
   @IsUUID()
   workout_id?: string
 
-  @IsOptional()
-  @IsUUID()
-  personalized_workout_id?: string
-
   @IsNotEmpty()
   @IsDateString()
   scheduled_date!: string // Format YYYY-MM-DD

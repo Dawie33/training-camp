@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Building2, Home } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CrossfitTab } from './CrossfitTab'
-import { usePersonalizedWorkouts } from './usePersonalizedWorkouts'
 import { useWorkoutLibrary } from './useWorkoutLibrary'
 
 type SessionLocation = 'home' | 'box'
@@ -13,7 +12,7 @@ interface ScheduleWorkoutModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   selectedDate: Date
-  onSchedule: (payload: { workout_id?: string; personalized_workout_id?: string }, notes?: string, location?: SessionLocation) => Promise<void>
+  onSchedule: (payload: { workout_id?: string }, notes?: string, location?: SessionLocation) => Promise<void>
 }
 
 export function ScheduleWorkoutModal({
@@ -22,21 +21,17 @@ export function ScheduleWorkoutModal({
   selectedDate,
   onSchedule,
 }: ScheduleWorkoutModalProps) {
-  const [activeTab, setActiveTab] = useState<'library' | 'personalized'>('library')
   const [selectedWorkoutId, setSelectedWorkoutId] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [location, setLocation] = useState<SessionLocation | undefined>(undefined)
 
-  const library = useWorkoutLibrary(open, activeTab === 'library')
-  const personalized = usePersonalizedWorkouts(open, activeTab === 'personalized')
+  const library = useWorkoutLibrary(open)
 
   useEffect(() => {
     if (!open) {
       library.reset()
-      personalized.reset()
       setSelectedWorkoutId('')
-      setActiveTab('library')
       setNotes('')
       setLocation(undefined)
     }
@@ -47,21 +42,12 @@ export function ScheduleWorkoutModal({
     onOpenChange(false)
   }
 
-  const handleTabChange = (tab: 'library' | 'personalized') => {
-    setActiveTab(tab)
-    setSelectedWorkoutId('')
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedWorkoutId) return
     try {
       setSubmitting(true)
-      if (activeTab === 'library') {
-        await onSchedule({ workout_id: selectedWorkoutId }, notes || undefined, location)
-      } else {
-        await onSchedule({ personalized_workout_id: selectedWorkoutId }, notes || undefined, location)
-      }
+      await onSchedule({ workout_id: selectedWorkoutId }, notes || undefined, location)
       closeModal()
     } catch (error) {
       console.error('Error scheduling workout:', error)
@@ -100,10 +86,7 @@ export function ScheduleWorkoutModal({
         </div>
 
         <CrossfitTab
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
           library={library}
-          personalized={personalized}
           selectedWorkoutId={selectedWorkoutId}
           onSelectWorkout={setSelectedWorkoutId}
           notes={notes}

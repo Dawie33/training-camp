@@ -18,7 +18,7 @@ interface ParseBoxWodModalProps {
   onOpenChange: (open: boolean) => void
   selectedDate?: Date
   initialMode?: WodCaptureMode
-  onSchedule?: (payload: { workout_id?: string; personalized_workout_id?: string }, notes?: string) => Promise<void>
+  onSchedule?: (payload: { workout_id?: string }, notes?: string) => Promise<void>
 }
 
 export function ParseBoxWodModal({ open, onOpenChange, selectedDate, initialMode = 'instagram', onSchedule }: ParseBoxWodModalProps) {

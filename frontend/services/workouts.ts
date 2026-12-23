@@ -1,5 +1,5 @@
 import { SaveBenchmarkResultDto } from '@/domain/entities/benchmark'
-import { CreateWorkoutDTO, GeneratedWorkout, PersonalizedWorkout, UpdateWorkoutDTO, WorkoutQueryParams, Workouts } from '@/domain/entities/workout'
+import { CreateWorkoutDTO, GeneratedWorkout, UpdateWorkoutDTO, WorkoutQueryParams, Workouts } from '@/domain/entities/workout'
 import apiClient from './apiClient'
 import ResourceApi from './resourceApi'
 
@@ -97,69 +97,6 @@ export class WorkoutsService {
    */
   async delete(id: string): Promise<void> {
     return workoutsApi.delete(id)
-  }
-
-  /**
-   * Crée un nouveau workout personnalisé.
-   * @param data Données du workout à créer
-   * @returns Promesse contenant le workout créé
-   */
-  async createPersonalizedWorkout(data: Workouts): Promise<Workouts> {
-    return apiClient.post<Workouts>('/workouts/personalized', data)
-  }
-
-  /**
-   * Récupère les workouts personnalisés associés à l'utilisateur courant.
-   * @param limit Nombre maximum de résultats (défaut: 20)
-   * @param offset Offset pour la pagination (défaut: 0)
-   * @param search Terme de recherche optionnel
-   * @param difficulty Filtre par difficulté
-   * @param intensity Filtre par intensité
-   * @param minDuration Durée minimale en minutes
-   * @param maxDuration Durée maximale en minutes
-   * @returns Promesse contenant { rows: PersonalizedWorkout[], count: number }
-   */
-  async getPersonalizedWorkouts(
-    limit = 20,
-    offset = 0,
-    search?: string,
-    difficulty?: string,
-    intensity?: string,
-    minDuration?: number,
-    maxDuration?: number
-  ): Promise<{ rows: PersonalizedWorkout[], count: number }> {
-    const params: Record<string, string | number> = {
-      limit,
-      offset
-    }
-
-    if (search) params.search = search
-    if (difficulty) params.difficulty = difficulty
-    if (intensity) params.intensity = intensity
-    if (minDuration !== undefined) params.minDuration = minDuration
-    if (maxDuration !== undefined) params.maxDuration = maxDuration
-
-    return apiClient.get<{ rows: PersonalizedWorkout[], count: number }>('/workouts/personalized', {
-      params
-    })
-  }
-
-  /**
-   * Récupère un workout personnalisé par son ID.
-   * @param id ID du workout personnalisé
-   * @returns Promesse contenant le workout personnalisé
-   */
-  async getPersonalizedWorkout(id: string): Promise<PersonalizedWorkout> {
-    return apiClient.get<PersonalizedWorkout>(`/workouts/personalized/${id}`)
-  }
-
-  /**
-   * Supprime un workout personnalisé.
-   * @param id ID du workout personnalisé à supprimer
-   * @returns Promesse qui renvoie le résultat de la suppression
-   */
-  async deletePersonalizedWorkout(id: string): Promise<{ success: boolean; message: string }> {
-    return apiClient.delete<{ success: boolean; message: string }>(`/workouts/personalized/${id}`)
   }
 
   /**

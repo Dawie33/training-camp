@@ -125,12 +125,11 @@ export class AnalyticsService {
 
       this.knex('workout_sessions as ws')
         .leftJoin('workouts as w', 'ws.workout_id', 'w.id')
-        .leftJoin('personalized_workouts as pw', 'ws.personalized_workout_id', 'pw.id')
         .select(
           'ws.id',
           'ws.started_at',
           'ws.ai_analysis',
-          this.knex.raw("COALESCE(w.name, pw.plan_json->>'name') as workout_name")
+          'w.name as workout_name'
         )
         .where('ws.user_id', userId)
         // La vraie dernière séance, analysée ou non : filtrer sur ai_analysis afficherait

@@ -29,7 +29,6 @@ export interface UnifiedActivity {
 
   // Champs CrossFit
   workout_id?: string
-  personalized_workout_id?: string
   program_enrollment_id?: string
   session_type?: 'workout' | 'box_session' | 'program_session' | 'rest'
   session_data?: Record<string, unknown>

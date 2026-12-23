@@ -173,8 +173,6 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
                 <a
                   href={`/crossfit/log-workout?${calendarEvent._source === 'scheduled_activities' ? 'scheduledActivityId' : 'scheduleId'}=${calendarEvent.id as string}${
                     calendarEvent.workout_id ? `&workoutId=${calendarEvent.workout_id as string}` : ''
-                  }${
-                    calendarEvent.personalized_workout_id ? `&personalizedWorkoutId=${calendarEvent.personalized_workout_id as string}` : ''
                   }`}
                 >
                   <Check className="w-3.5 h-3.5 mr-1" />
@@ -196,12 +194,12 @@ export function CustomEventModal({ calendarEvent }: { calendarEvent: Record<stri
             </a>
           </Button>
         )}
-        {!!(calendarEvent.workout_id || calendarEvent.personalized_workout_id) && (
+        {!!calendarEvent.workout_id && (
           <Button
             size="sm"
             asChild
           >
-            <a href={calendarEvent.workout_id ? `/workout/${calendarEvent.workout_id as string}` : `/personalized-workout/${calendarEvent.personalized_workout_id as string}`}>
+            <a href={`/workout/${calendarEvent.workout_id as string}`}>
               <ExternalLink className="w-3.5 h-3.5 mr-1" />
               Voir
             </a>

@@ -36,24 +36,13 @@ export class WorkoutAnalysisService {
     if (session.workout_id) {
       workout = await applyVisibility(this.knex('workouts').where({ id: session.workout_id }), { id: userId }).first()
       if (!workout) throw new NotFoundException('Workout non trouvé')
-    } else if (session.personalized_workout_id) {
-      const personalized = await this.knex('personalized_workouts')
-        .where({ id: session.personalized_workout_id, user_id: userId })
-        .first()
-      if (!personalized) throw new NotFoundException('Workout personnalisé non trouvé')
-      workout = typeof personalized.plan_json === 'string' ? JSON.parse(personalized.plan_json) : personalized.plan_json
     }
 
     // 3. Récupérer les sessions passées pour le même workout (pour comparaison)
     const pastSessions: Record<string, unknown>[] = []
-    if (session.workout_id || session.personalized_workout_id) {
+    if (session.workout_id) {
       const rows = await this.knex('workout_sessions')
-        .where({
-          ...(session.workout_id
-            ? { workout_id: session.workout_id }
-            : { personalized_workout_id: session.personalized_workout_id }),
-          user_id: userId,
-        })
+        .where({ workout_id: session.workout_id, user_id: userId })
         .whereNot({ id: sessionId })
         .whereNotNull('completed_at')
         .orderBy('started_at', 'desc')

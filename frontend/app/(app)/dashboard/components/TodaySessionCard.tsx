@@ -20,7 +20,6 @@ const URGENCY_LABELS: Record<CoachRecommendation['urgency'], string> = {
 
 function workoutHref(schedule: WorkoutSchedule): string | null {
   if (schedule.workout_id) return `/workout/${schedule.workout_id}`
-  if (schedule.personalized_workout_id) return `/personalized-workout/${schedule.personalized_workout_id}`
   return null
 }
 
@@ -28,7 +27,6 @@ function workoutHref(schedule: WorkoutSchedule): string | null {
 function logHref(schedule: WorkoutSchedule): string {
   const params = new URLSearchParams({ scheduleId: schedule.id })
   if (schedule.workout_id) params.set('workoutId', schedule.workout_id)
-  if (schedule.personalized_workout_id) params.set('personalizedWorkoutId', schedule.personalized_workout_id)
   return `/crossfit/log-workout?${params.toString()}`
 }
 

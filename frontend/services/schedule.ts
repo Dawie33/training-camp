@@ -7,7 +7,6 @@ export interface WorkoutSchedule {
   id: string
   user_id: string
   workout_id?: string
-  personalized_workout_id?: string
   program_enrollment_id?: string
   scheduled_date: string
   session_type?: SessionType
@@ -32,7 +31,6 @@ export interface WorkoutSchedule {
 
 export interface CreateScheduleDto {
   workout_id?: string
-  personalized_workout_id?: string
   program_enrollment_id?: string
   scheduled_date: string
   session_type?: SessionType

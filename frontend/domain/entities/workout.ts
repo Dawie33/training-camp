@@ -121,7 +121,6 @@ export function canEditWorkout(
 
 export interface WorkoutSessionCreate extends WorkoutSessionUpdate {
     workout_id?: string
-    personalized_workout_id?: string
     started_at?: string
     schedule_id?: string
     scheduled_activity_id?: string
@@ -187,7 +186,6 @@ export interface WorkoutSession {
     id: string
     workout_id?: string
     workout_name?: string
-    personalized_workout_id?: string
     user_id: string
     started_at: string
     completed_at?: string | null
@@ -195,15 +193,6 @@ export interface WorkoutSession {
     results?: WorkoutSessionResults | null
     created_at: string
     updated_at: string
-}
-
-export interface PersonalizedWorkout {
-    id: string
-    base_id: string
-    user_id: string
-    plan_json: Workouts
-    wod_date: string
-    created_at: string
 }
 
 export interface GeneratedWorkout {

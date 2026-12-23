@@ -1,16 +1,13 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import { WorkoutPrintView } from '@/components/workout/WorkoutPrintView'
 import { WorkoutSectionCard } from './_components/WorkoutSectionCard'
-
-const WorkoutEditModal = dynamic(() => import('@/components/workout/WorkoutEditModal'), { ssr: false })
 import { Button } from '@/components/ui/button'
 import { Workouts } from '@/domain/entities/workout'
 import { fadeInUp, staggerContainer } from '@/lib/animations'
 import { workoutsService } from '@/services'
 import { motion } from 'framer-motion'
-import { ArrowLeft, Check, FileDown, Pencil } from 'lucide-react'
+import { ArrowLeft, Check, FileDown } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -27,7 +24,6 @@ function WorkoutDetailContent() {
   const [workout, setWorkout] = useState<Workouts | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showEditWorkoutModal, setShowEditWorkoutModal] = useState(false)
 
   useEffect(() => {
     const fetchWorkout = async () => {
@@ -112,11 +108,6 @@ function WorkoutDetailContent() {
               <Button variant="outline" size="icon" onClick={() => window.print()} title="Exporter en PDF">
                 <FileDown className="w-4 h-4" />
               </Button>
-              {!workout.is_benchmark && (
-                <Button variant="outline" size="icon" onClick={() => setShowEditWorkoutModal(true)} title="Éditer">
-                  <Pencil className="w-4 h-4" />
-                </Button>
-              )}
             </div>
           </div>
 
@@ -152,15 +143,6 @@ function WorkoutDetailContent() {
           </Button>
         </motion.div>
       </motion.div>
-
-      {/* Modals */}
-      {showEditWorkoutModal && (
-        <WorkoutEditModal
-          workout={workout}
-          isOpen={showEditWorkoutModal}
-          onClose={() => setShowEditWorkoutModal(false)}
-        />
-      )}
 
       <WorkoutPrintView workout={workout} />
     </div>

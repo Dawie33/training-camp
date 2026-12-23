@@ -16,7 +16,7 @@ type Phase = 'input' | 'preview' | 'saving'
 interface WodCaptureFormProps {
   mode: WodCaptureMode
   selectedDate?: Date
-  onSchedule?: (payload: { workout_id?: string; personalized_workout_id?: string }, notes?: string) => Promise<void>
+  onSchedule?: (payload: { workout_id?: string }, notes?: string) => Promise<void>
   onSaved?: () => void
   onCancel?: () => void
 }

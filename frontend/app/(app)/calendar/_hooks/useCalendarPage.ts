@@ -121,7 +121,6 @@ export function useCalendarPage(initialDate: string | null) {
         difficulty: schedule.difficulty,
         duration: schedule.estimated_duration,
         workout_id: schedule.workout_id,
-        personalized_workout_id: schedule.personalized_workout_id,
         activity_type: schedule.activity_type,
         activity_id: schedule.activity_id,
         session_data: schedule.session_data,
@@ -197,7 +196,7 @@ export function useCalendarPage(initialDate: string | null) {
   }, [schedules, loading, mapSchedulesToEvents, eventsService])
 
   const handleScheduleWorkout = async (
-    payload: { workout_id?: string; personalized_workout_id?: string },
+    payload: { workout_id?: string },
     notes?: string,
     location?: 'home' | 'box'
   ) => {

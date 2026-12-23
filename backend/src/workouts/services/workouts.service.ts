@@ -5,7 +5,7 @@ import { calculateLevelFromBenchmarks } from 'src/common/benchmarks/benchmark-st
 import { toDateOnly, toParisDate } from 'src/common/utils/date-only'
 import { safeJsonStringify } from 'src/common/utils/utils'
 import { BenchmarkResultDto, SaveBenchmarkResultDto } from 'src/workouts/dto/workout.dto'
-import { CreateWorkoutDto, UpdateWorkoutDto, WorkoutDto, WorkoutQueryDto } from '../dto/workout.dto'
+import { CreateWorkoutDto, UpdateWorkoutDto, WorkoutQueryDto } from '../dto/workout.dto'
 import { UserContextService } from 'src/user-context/user-context.service'
 import { WorkoutScheduleService } from './workout-schedule.service'
 import { applyEditPermission, applyVisibility, WorkoutViewer } from './workout-visibility'
@@ -111,95 +111,6 @@ export class WorkoutsService {
   }
 
   /**
-   * Liste les workouts personnalisés de l'utilisateur avec filtres (recherche, difficulté,
-   * intensité, durée) et pagination.
-   * @param userId ID de l'utilisateur
-   * @param limit Nombre maximum de résultats
-   * @param offset Décalage de pagination
-   * @param search Recherche texte sur le nom/description du plan
-   * @param difficulty Filtre de difficulté
-   * @param intensity Filtre d'intensité
-   * @param minDuration Durée minimale en minutes
-   * @param maxDuration Durée maximale en minutes
-   * @returns Les workouts personnalisés correspondants et leur nombre total
-   */
-  async getPersonalizedWorkouts(
-    userId: string,
-    limit = '20',
-    offset = '0',
-    search?: string,
-    difficulty?: string,
-    intensity?: string,
-    minDuration?: string,
-    maxDuration?: string
-  ) {
-    let query = this.knex('personalized_workouts').select('*').where({ user_id: userId })
-
-    // Filtre de recherche dans le plan_json (name ou description)
-    if (search) {
-      query = query.where(function () {
-        this.whereRaw(`plan_json->>'name' ILIKE ?`, [`%${search}%`]).orWhereRaw(`plan_json->>'description' ILIKE ?`, [
-          `%${search}%`,
-        ])
-      })
-    }
-
-    // Filtre de difficulté
-    if (difficulty) {
-      query = query.whereRaw(`LOWER(plan_json->>'difficulty') = ?`, [difficulty.toLowerCase()])
-    }
-
-    // Filtre d'intensité
-    if (intensity) {
-      query = query.whereRaw(`LOWER(plan_json->>'intensity') = ?`, [intensity.toLowerCase()])
-    }
-
-    // Filtre de durée minimale
-    if (minDuration) {
-      query = query.whereRaw(`plan_json->>'duration' >= ?`, [minDuration])
-    }
-
-    // Filtre de durée maximale
-    if (maxDuration) {
-      query = query.whereRaw(`plan_json->>'duration' <= ?`, [maxDuration])
-    }
-
-    const rows = await query.limit(Number(limit)).offset(Number(offset)).orderBy('created_at', 'desc')
-
-    // Count avec les mêmes filtres
-    let countQuery = this.knex('personalized_workouts').count({ count: '*' }).where({ user_id: userId })
-
-    if (search) {
-      countQuery = countQuery.where(function () {
-        this.whereRaw(`plan_json->>'name' ILIKE ?`, [`%${search}%`]).orWhereRaw(`plan_json->>'description' ILIKE ?`, [
-          `%${search}%`,
-        ])
-      })
-    }
-
-    if (difficulty) {
-      countQuery = countQuery.whereRaw(`LOWER(plan_json->>'difficulty') = ?`, [difficulty.toLowerCase()])
-    }
-
-    if (intensity) {
-      countQuery = countQuery.whereRaw(`LOWER(plan_json->>'intensity') = ?`, [intensity.toLowerCase()])
-    }
-
-    if (minDuration) {
-      countQuery = countQuery.whereRaw(`plan_json->>'duration' >= ?`, [minDuration])
-    }
-
-    if (maxDuration) {
-      countQuery = countQuery.whereRaw(`plan_json->>'duration' <= ?`, [maxDuration])
-    }
-
-    const countResult = await countQuery.first()
-    const count = Number(countResult?.count)
-
-    return { rows, count }
-  }
-
-  /**
    * Met à jour un workout, si l'utilisateur a le droit de le modifier (voir `applyEditPermission`).
    * @param id ID du workout à mettre à jour.
    * @param data Informations de mise à jour du workout.
@@ -230,83 +141,6 @@ export class WorkoutsService {
     if (!row) throw new NotFoundException('Workout non trouvé')
 
     return row
-  }
-
-  /**
-   * Récupère un workout personnalisé par son ID et l'ID de l'utilisateur
-   * @param id ID du workout personnalisé
-   * @param userId ID de l'utilisateur
-   * @returns Le workout personnalisé associé
-   * @throws {Error} Si le workout n'est pas trouvé ou que l'utilisateur n'a pas les permissions nécessaires
-   */
-  async getPersonalizedWorkout(id: string, userId: string) {
-    const workout = await this.knex('personalized_workouts').where({ id, user_id: userId }).first()
-
-    if (!workout) {
-      throw new NotFoundException('Personalized workout not found or you do not have permission to access it')
-    }
-
-    return workout
-  }
-
-  /**
-   * Supprime un workout personnalisé.
-   * Vérifie que l'utilisateur est bien propriétaire du workout avant de le supprimer.
-   * @param id ID du workout personnalisé
-   * @param userId ID de l'utilisateur
-   */
-  async deletePersonalizedWorkout(id: string, userId: string) {
-    const workout = await this.knex('personalized_workouts').where({ id, user_id: userId }).first()
-
-    if (!workout) {
-      throw new NotFoundException('Personalized workout not found or you do not have permission to delete it')
-    }
-
-    await this.knex('personalized_workouts').where({ id, user_id: userId }).delete()
-
-    return { success: true }
-  }
-
-  /**
-   * Crée un nouveau workout personnalisé.
-   * Si workout.id existe, vérifie si le workout de base existe.
-   * Sinon, crée un workout personnalisé sans base_id (workout généré par IA).
-   * Les données sont transmises via le body de la requête.
-   * @param workout Données du workout à créer.
-   * @param userId ID de l'utilisateur.
-   * @returns Promesse contenant le workout créé.
-   * @throws {Error} Si le workout de base n'existe pas ou si une erreur se produit lors de la création.
-   */
-  async createPersonalizedWorkout(workout: WorkoutDto, userId: string) {
-    let baseId: string | null = null
-
-    // Si un ID est fourni, vérifier si le workout existe
-    if (workout.id) {
-      const baseWorkout = await this.knex('workouts').where({ id: workout.id }).first()
-
-      if (!baseWorkout) {
-        throw new NotFoundException(`Base workout with id ${workout.id} does not exist`)
-      }
-
-      baseId = workout.id
-    }
-
-    const wodDate = toParisDate(new Date())
-    const workoutWithDate = {
-      ...workout,
-      name: workout.name ? `${workout.name} — ${wodDate}` : wodDate,
-    }
-
-    const record = {
-      user_id: userId,
-      base_id: baseId, // Peut être null pour les workouts générés par IA
-      plan_json: JSON.stringify(workoutWithDate),
-      wod_date: wodDate,
-      params_json: JSON.stringify({}), // Objet vide par défaut
-    }
-
-    const newWorkout = await this.knex('personalized_workouts').insert(record).returning('*')
-    return newWorkout[0]
   }
 
   /**

@@ -2,7 +2,6 @@ export interface ScheduleRow {
   id: string
   user_id: string
   workout_id: string | null
-  personalized_workout_id: string | null
   scheduled_date: string | Date
   status: 'scheduled' | 'completed' | 'skipped' | 'rescheduled'
   session_type: 'workout' | 'box_session' | 'program_session' | 'rest'

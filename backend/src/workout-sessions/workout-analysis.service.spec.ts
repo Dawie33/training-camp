@@ -32,27 +32,25 @@ async function fixture(values: unknown[]) {
 
 const session = {
   id: 'session',
-  personalized_workout_id: 'personal',
+  workout_id: 'workout',
   analysis_version: '2026-10-01 10:00:00.123456+00',
   results: { rounds: 3, reps: 12, rpe: 8 },
 }
 
 describe('WorkoutAnalysisService', () => {
-  it('lit le plan personnalisé propriétaire, ses sections et son historique', async () => {
+  it('lit le workout, ses sections et son historique', async () => {
     const { service, queries, ai } = await fixture([
       session,
       {
-        plan_json: {
-          name: 'Force historique',
-          blocks: { sections: [{ type: 'strength', exercises: [{ name: 'Squat', reps: 5 }] }] },
-        },
+        name: 'Force historique',
+        blocks: { sections: [{ type: 'strength', exercises: [{ name: 'Squat', reps: 5 }] }] },
       },
       [],
       1,
     ])
     await service.analyzeSession('session', 'user')
-    expect(queries[1].where).toHaveBeenCalledWith({ id: 'personal', user_id: 'user' })
-    expect(queries[2].where).toHaveBeenCalledWith({ personalized_workout_id: 'personal', user_id: 'user' })
+    expect(queries[1].where).toHaveBeenCalledWith({ id: 'workout' })
+    expect(queries[2].where).toHaveBeenCalledWith({ workout_id: 'workout', user_id: 'user' })
     const prompt = ai.createJsonCompletion.mock.calls[0][0].messages[0].content
     for (const text of ['Force historique', 'Squat', '3 rounds + 12 reps', '8/10', 'Non renseigné']) {
       expect(prompt).toContain(text)
@@ -60,14 +58,14 @@ describe('WorkoutAnalysisService', () => {
     expect(prompt).not.toContain('Non (Scaled)')
   })
 
-  it('ne transmet pas le plan personnalisé d’un autre utilisateur', async () => {
+  it('ne transmet pas le workout privé d’un autre utilisateur', async () => {
     const { service, ai } = await fixture([session, undefined])
     await expect(service.analyzeSession('session', 'user')).rejects.toBeInstanceOf(NotFoundException)
     expect(ai.createJsonCompletion).not.toHaveBeenCalled()
   })
 
   it('ne restaure pas une analyse obsolète si la séance a changé pendant l’appel IA', async () => {
-    const { service, queries } = await fixture([session, { plan_json: {} }, [], 0])
+    const { service, queries } = await fixture([session, {}, [], 0])
     await expect(service.analyzeSession('session', 'user')).rejects.toBeInstanceOf(ConflictException)
     expect(queries[3].where).toHaveBeenCalledWith({
       id: 'session',

@@ -69,7 +69,7 @@ export class RaceSessionService {
       .where(query => query
         .whereIn('scheduled_activity_id', links.flatMap(link => link.scheduled_activity_id ? [link.scheduled_activity_id] : []))
         .orWhereIn('id', linked.flatMap(({ activity }) => activity.completed_session_id ? [activity.completed_session_id] : [])))
-      .select('id', 'scheduled_activity_id', 'workout_id', 'personalized_workout_id', 'completed_at', 'results', 'notes')
+      .select('id', 'scheduled_activity_id', 'workout_id', 'completed_at', 'results', 'notes')
     const byId = new Map(logs.map(log => [log.id, log]))
     const byActivity = new Map(logs.map(log => [log.scheduled_activity_id, log]))
     return linked.map(session => {
@@ -83,8 +83,7 @@ export class RaceSessionService {
           results: log.results,
           notes: log.notes,
           completedAt: log.completed_at,
-          workoutKey: log.workout_id ? `workout:${log.workout_id}`
-            : log.personalized_workout_id ? `personalized:${log.personalized_workout_id}` : null,
+          workoutKey: log.workout_id ? `workout:${log.workout_id}` : null,
         } : null,
       }
     })
