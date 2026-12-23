@@ -178,7 +178,7 @@ Pas de modale de log : le log se fait sur `/crossfit/log-workout`, qui écrit da
 
 ## Base de données — tables principales
 
-`users`, `exercises`, `equipments`, `user_equipments`, `workouts`, `workout_exercises`, `user_workouts`, `personalized_workouts`, `workout_logs`, `workout_sessions`, `user_workout_schedule`, `one_rep_maxes`, `one_rep_max_history`, `skill_programs`, `skill_program_steps`, `skill_progress_logs`
+`users`, `exercises`, `equipments`, `user_equipments`, `workouts`, `workout_exercises`, `user_workouts`, `workout_logs`, `workout_sessions`, `user_workout_schedule`, `one_rep_maxes`, `one_rep_max_history`, `skill_programs`, `skill_program_steps`, `skill_progress_logs`
 
 ## Environnement
 

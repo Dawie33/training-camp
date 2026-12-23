@@ -24,7 +24,6 @@ import {
   ParseWorkoutTextDto,
   SaveBenchmarkResultDto,
   UpdateWorkoutDto,
-  WorkoutDto,
   WorkoutQueryDto,
 } from '../dto/workout.dto'
 import { AIWorkoutGeneratorService, GeneratedWorkout } from '../services/ai-workout-generator.service'
@@ -98,51 +97,6 @@ export class WorkoutsController {
   }
 
   /**
-   * Liste les workouts personnalisés de l'utilisateur avec filtres et pagination.
-   * @param user Utilisateur courant authentifié
-   * @param query Filtres (pagination, recherche, difficulté, intensité, durée)
-   * @returns La liste paginée des workouts personnalisés
-   */
-  @Get('personalized')
-  @UseGuards(JwtAuthGuard)
-  async getPersonalizedWorkouts(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query()
-    query: WorkoutQueryDto & {
-      limit?: string
-      offset?: string
-      search?: string
-      difficulty?: string
-      intensity?: string
-      minDuration?: string
-      maxDuration?: string
-    }
-  ) {
-    return await this.service.getPersonalizedWorkouts(
-      user.id,
-      query.limit,
-      query.offset,
-      query.search,
-      query.difficulty,
-      query.intensity,
-      query.minDuration,
-      query.maxDuration
-    )
-  }
-
-  /**
-   * Récupère un workout personnalisé spécifique de l'utilisateur.
-   * @param id Identifiant du workout personnalisé
-   * @param user Utilisateur courant authentifié
-   * @returns Le workout personnalisé demandé
-   */
-  @Get('personalized/:id')
-  @UseGuards(JwtAuthGuard)
-  async getPersonalizedWorkout(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return await this.service.getPersonalizedWorkout(id, user.id)
-  }
-
-  /**
    * Récupère un workout du référentiel par son identifiant.
    * @param id Identifiant du workout
    * @param user Utilisateur courant authentifié
@@ -160,19 +114,6 @@ export class WorkoutsController {
       throw new NotFoundException('Workout non trouvé')
     }
     return workout
-  }
-
-  /**
-   * Crée un workout personnalisé pour l'utilisateur (sans passer par l'IA).
-   * @param data Données du workout personnalisé
-   * @param user Utilisateur courant authentifié
-   * @returns Le workout personnalisé créé
-   */
-  @Post('personalized')
-  @UseGuards(JwtAuthGuard)
-  async createPersonalizedWorkouts(@Body() data: WorkoutDto, @CurrentUser() user: AuthenticatedUser) {
-    const response = await this.service.createPersonalizedWorkout(data, user.id)
-    return response
   }
 
   /**
@@ -268,19 +209,6 @@ export class WorkoutsController {
     @CurrentUser() user: AuthenticatedUser
   ) {
     return await this.service.update(id, updateWorkoutDto, user)
-  }
-
-  /**
-   * Supprime un workout personnalisé appartenant à l'utilisateur.
-   * @param id Identifiant du workout personnalisé
-   * @param user Utilisateur courant authentifié
-   * @returns Un message de confirmation
-   */
-  @Delete('personalized/:id')
-  @UseGuards(JwtAuthGuard)
-  async deletePersonalizedWorkout(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    await this.service.deletePersonalizedWorkout(id, user.id)
-    return { success: true, message: 'Workout personnalisé supprimé' }
   }
 
   /**

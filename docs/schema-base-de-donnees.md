@@ -35,7 +35,6 @@ Toutes les données sont rattachées à un athlète. Une séance réalisée prov
 |---|---|
 | `workouts` | Catalogue : WOD officiels, benchmarks (Fran, Grace…), WOD créés par l'athlète |
 | `exercises` / `workout_exercises` | Référentiel des exercices et leur place dans un WOD du catalogue |
-| `personalized_workouts` | WOD généré par IA pour un athlète, avec les paramètres utilisés (`params_json`) |
 | `workout_sessions` | Séance réellement réalisée : score, charges, RPE, notes, analyse IA |
 
 ### Planification
@@ -67,7 +66,7 @@ Ces tables existent encore en base mais ne sont plus lues par le code.
 
 | Table | Remplacée par |
 |---|---|
-| `user_workouts` | `workouts` et `personalized_workouts` |
+| `user_workouts` | `workouts` |
 | `workout_logs` | `workout_sessions` |
 | `training_programs` / `user_program_enrollments` | Rien : les programmes d'entraînement ont été retirés |
 
@@ -76,7 +75,7 @@ Les tables des anciens modules (running, vélo, mobilité, force) ont été supp
 > **Détail technique**
 >
 > - `workout_sessions.results` est un `jsonb`. Son contrat est décrit dans [Enregistrement d'une séance](flux-log-workout.md).
-> - Une session référence soit `workout_id`, soit `personalized_workout_id`, jamais les deux.
+> - `personalized_workouts` a été supprimée en décembre 2026. Ses lignes sont devenues des `workouts` privés, avec le même identifiant.
 > - `scheduled_activities.activity_id` est une référence polymorphe, sans clé étrangère. Pour le type `skill`, elle pointe vers `skill_programs`.
 > - Identifiants **UUID** générés par l'extension PostgreSQL `pgcrypto`, colonnes en `snake_case`.
 > - Migrations : `backend/src/database/migrations/`. Seeds : `backend/src/database/seeds/`.

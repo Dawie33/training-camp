@@ -23,10 +23,6 @@ export class CreateWorkoutSessionDto extends UpdateWorkoutSessionDto {
 
   @IsOptional()
   @IsUUID()
-  personalized_workout_id?: string
-
-  @IsOptional()
-  @IsUUID()
   schedule_id?: string
 
   @IsOptional()
@@ -55,7 +51,6 @@ export class ListSessionsQueryDto {
 export class WorkoutSession {
   id: string
   workout_id?: string
-  personalized_workout_id?: string
   user_id: string
   started_at: string
   completed_at?: string

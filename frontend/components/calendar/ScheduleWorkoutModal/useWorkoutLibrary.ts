@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 const LIMIT = 20
 
-export function useWorkoutLibrary(open: boolean, active: boolean) {
+export function useWorkoutLibrary(open: boolean) {
   const [workouts, setWorkouts] = useState<Workouts[]>([])
   const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -38,9 +38,9 @@ export function useWorkoutLibrary(open: boolean, active: boolean) {
   }, [searchQuery, selectedDifficulty, selectedType])
 
   useEffect(() => {
-    if (open && active) load(true)
+    if (open) load(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, active, searchQuery, selectedDifficulty, selectedType])
+  }, [open, searchQuery, selectedDifficulty, selectedType])
 
   const reset = useCallback(() => {
     setWorkouts([])

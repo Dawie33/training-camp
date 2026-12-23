@@ -175,7 +175,7 @@ describe('WorkoutScheduleService — synchronisation Google Agenda', () => {
       const { service } = await buildService([])
 
       await expect(service.create('user-1', { scheduled_date: '2026-11-02' })).rejects.toThrow(
-        'workout_id ou personalized_workout_id est requis'
+        'workout_id est requis'
       )
     })
   })

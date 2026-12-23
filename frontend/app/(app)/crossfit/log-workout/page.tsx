@@ -3,7 +3,7 @@
 import { RpeSelector } from '@/components/ui/rpe-selector'
 import { StarRating } from '@/components/ui/star-rating'
 import { TimeInput } from '@/components/ui/time-input'
-import { ExerciseResult, PersonalizedWorkout, Workouts } from '@/domain/entities/workout'
+import { ExerciseResult, Workouts } from '@/domain/entities/workout'
 import { Exercise, SectionType, WorkoutSection } from '@/domain/entities/workout-structure'
 import { sessionService, workoutsService } from '@/services'
 import { ApiError } from '@/services/apiClient'
@@ -185,10 +185,9 @@ function LogWorkoutContent() {
   const scheduledActivityId = searchParams.get('scheduledActivityId')
 
   const [workouts, setWorkouts] = useState<Workouts[]>([])
-  const [personalizedWorkouts, setPersonalizedWorkouts] = useState<PersonalizedWorkout[]>([])
   const [loadingWorkouts, setLoadingWorkouts] = useState(true)
   const [search, setSearch] = useState('')
-  const [selectedWorkout, setSelectedWorkout] = useState<(Workouts & { personalized_id?: string }) | null>(null)
+  const [selectedWorkout, setSelectedWorkout] = useState<Workouts | null>(null)
   const [showDropdown, setShowDropdown] = useState(false)
   const [exerciseEntries, setExerciseEntries] = useState<Record<number, ExerciseEntry>>({})
 
@@ -220,12 +219,8 @@ function LogWorkoutContent() {
     const fetchWorkouts = async () => {
       try {
         setLoadingWorkouts(true)
-        const [allWorkouts, personalizedResult] = await Promise.all([
-          workoutsService.getAll({ limit: 100 }),
-          workoutsService.getPersonalizedWorkouts(100)
-        ])
-        setWorkouts(allWorkouts.rows)
-        setPersonalizedWorkouts(personalizedResult.rows)
+        const { rows } = await workoutsService.getAll({ limit: 100 })
+        setWorkouts(rows)
       } catch {
         toast.error('Erreur lors du chargement des workouts')
       } finally {
@@ -237,7 +232,6 @@ function LogWorkoutContent() {
 
   useEffect(() => {
     const presetWorkoutId = searchParams.get('workoutId')
-    const presetPersonalizedId = searchParams.get('personalizedWorkoutId')
     const presetTime = searchParams.get('time')
 
     if (presetTime) {
@@ -254,32 +248,12 @@ function LogWorkoutContent() {
 
     if (presetWorkoutId) {
       workoutsService.getById(presetWorkoutId).then((found) => {
-        const workout = { ...found, personalized_id: undefined }
-        setSelectedWorkout(workout)
-        setAmrapScoreMode(getInitialAmrapScoreMode(workout))
+        setSelectedWorkout(found)
+        setAmrapScoreMode(getInitialAmrapScoreMode(found))
         setSearch(found.name || '')
       }).catch(() => { })
     }
-
-    if (presetPersonalizedId) {
-      workoutsService.getPersonalizedWorkout(presetPersonalizedId).then((found) => {
-        const workout = { ...found.plan_json, personalized_id: found.id }
-        setSelectedWorkout(workout)
-        setAmrapScoreMode(getInitialAmrapScoreMode(workout))
-        setSearch(found.plan_json.name || '')
-      }).catch(() => { })
-    }
   }, [searchParams])
-
-  const allWorkoutsList = useMemo(() => {
-    const regular = workouts.map(w => ({ ...w, personalized_id: undefined as string | undefined }))
-    const fromPersonalized = personalizedWorkouts.map(pw => ({
-      ...pw.plan_json,
-      personalized_id: pw.id,
-      created_at: pw.created_at
-    }))
-    return [...regular, ...fromPersonalized].sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [workouts, personalizedWorkouts])
 
   const exerciseGroups = useMemo(() => {
     if (!selectedWorkout) return []
@@ -455,13 +429,9 @@ function LogWorkoutContent() {
       const completedAt = new Date(wodDate)
       const startedAt = new Date(completedAt.getTime() - (scheduledActivityId && !selectedWorkout ? sessionMinutes * 60 : sessionDurationSeconds) * 1000)
 
-      const sessionData: { workout_id?: string; personalized_workout_id?: string; started_at: string } = {
-        started_at: startedAt.toISOString()
-      }
-      if (selectedWorkout?.personalized_id) {
-        sessionData.personalized_workout_id = selectedWorkout.personalized_id
-      } else {
-        sessionData.workout_id = selectedWorkout?.id
+      const sessionData = {
+        workout_id: selectedWorkout?.id,
+        started_at: startedAt.toISOString(),
       }
       const exerciseResults: ExerciseResult[] = exerciseGroups.flatMap(group =>
         group.exercises.flatMap((exercise, i) => {
@@ -569,21 +539,16 @@ function LogWorkoutContent() {
               <div className="absolute z-50 mt-2 w-full max-h-60 overflow-y-auto bg-card border border-border rounded-lg shadow-lg">
                 {loadingWorkouts ? (
                   <div className="p-4 text-center text-muted-foreground">Chargement...</div>
-                ) : allWorkoutsList.length === 0 ? (
+                ) : workouts.length === 0 ? (
                   <div className="p-4 text-center text-muted-foreground">Aucun workout trouvé</div>
                 ) : (
-                  allWorkoutsList.map((w, idx) => (
+                  workouts.map(w => (
                     <button
-                      key={`${w.personalized_id || w.id}-${idx}`}
+                      key={w.id}
                       className="w-full text-left px-4 py-3 hover:bg-secondary/60 transition-colors border-b border-border last:border-0"
                       onClick={() => handleSelectWorkout(w)}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">{w.name}</span>
-                        {w.personalized_id && (
-                          <span className="px-1.5 py-0.5 bg-secondary text-foreground text-[10px] font-semibold rounded border border-border">Perso</span>
-                        )}
-                      </div>
+                      <span className="font-medium text-foreground">{w.name}</span>
                       <div className="flex items-center gap-2 mt-0.5">
                         {w.workout_type && <span className="text-xs text-primary">{w.workout_type.replace(/_/g, ' ')}</span>}
                         {w.estimated_duration && <span className="text-xs text-muted-foreground">{w.estimated_duration} min</span>}
@@ -599,12 +564,7 @@ function LogWorkoutContent() {
             <div className="flex items-center gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg">
               <div className="w-1.5 h-8 bg-primary rounded-full" />
               <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold text-foreground">{selectedWorkout.name}</p>
-                  {selectedWorkout.personalized_id && (
-                    <span className="px-1.5 py-0.5 bg-secondary text-foreground text-[10px] font-semibold rounded border border-border">Perso</span>
-                  )}
-                </div>
+                <p className="font-semibold text-foreground">{selectedWorkout.name}</p>
                 <div className="flex gap-2 mt-0.5">
                   {selectedWorkout.workout_type && <span className="text-xs text-primary">{selectedWorkout.workout_type.replace(/_/g, ' ')}</span>}
                   {selectedWorkout.difficulty && <span className="text-xs text-muted-foreground">{selectedWorkout.difficulty}</span>}

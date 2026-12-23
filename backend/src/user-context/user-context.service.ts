@@ -130,13 +130,12 @@ export class UserContextService {
 
       this.knex('workout_sessions as ws')
         .leftJoin('workouts as w', 'ws.workout_id', 'w.id')
-        .leftJoin('personalized_workouts as pw', 'ws.personalized_workout_id', 'pw.id')
         .select(
           'ws.started_at',
           'ws.completed_at',
           this.knex.raw("ws.results->'exercise_results' as exercise_results"),
           this.knex.raw("COALESCE(ws.results->>'rpe', ws.results->>'perceived_effort') as perceived_effort"),
-          this.knex.raw("COALESCE(w.workout_type, pw.plan_json->>'workout_type') as workout_type")
+          'w.workout_type'
         )
         .where('ws.user_id', userId)
         .whereNotNull('ws.completed_at')

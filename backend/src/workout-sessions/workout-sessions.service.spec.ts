@@ -70,20 +70,17 @@ describe('WorkoutSessionsService', () => {
     expect(knex.transaction).not.toHaveBeenCalled()
   })
 
-  it.each(['workout_id', 'personalized_workout_id'] as const)('refuse une référence %s invisible', async key => {
+  it('refuse un workout invisible', async () => {
     const { service, queries } = await fixture([undefined])
-    await expect(service.create('user', { [key]: 'private' })).rejects.toBeInstanceOf(NotFoundException)
+    await expect(service.create('user', { workout_id: 'private' })).rejects.toBeInstanceOf(NotFoundException)
     expect(queries[0].where).toHaveBeenCalled()
     expect(queries[0].insert).not.toHaveBeenCalled()
-    if (key === 'personalized_workout_id') {
-      expect(queries[0].where).toHaveBeenCalledWith({ id: 'private', user_id: 'user' })
-    }
   })
 
   it('enregistre séance complète, benchmark et calendrier dans la même transaction', async () => {
     const { service, db, queries, workouts } = await fixture([
       { id: 'workout' },
-      { id: 'schedule', workout_id: 'workout', personalized_workout_id: null },
+      { id: 'schedule', workout_id: 'workout' },
       [session],
       { is_benchmark: true, name: 'Fran' },
       1,
@@ -122,7 +119,7 @@ describe('WorkoutSessionsService', () => {
   it('propage un échec benchmark sans compléter le calendrier ni annoncer un succès', async () => {
     const { service, queries, workouts, context, knex } = await fixture([
       { id: 'workout' },
-      { id: 'schedule', workout_id: 'workout', personalized_workout_id: null },
+      { id: 'schedule', workout_id: 'workout' },
       [session],
       { is_benchmark: true, name: 'Fran' },
       1,
@@ -152,7 +149,7 @@ describe('WorkoutSessionsService', () => {
       })
     ).rejects.toBeInstanceOf(NotFoundException)
     expect(db).toHaveBeenCalledTimes(1)
-    const mismatch = await fixture([{ workout_id: 'other', personalized_workout_id: null }])
+    const mismatch = await fixture([{ workout_id: 'other' }])
     await expect(
       mismatch.service.create('user', {
         schedule_id: 'schedule',
@@ -195,7 +192,7 @@ describe('WorkoutSessionsService', () => {
   it('permet de logger le workout réellement fait sur un créneau Box sans prescription', async () => {
     const { service, queries } = await fixture([
       { id: 'workout' },
-      { id: 'schedule', session_type: 'box_session', workout_id: null, personalized_workout_id: null },
+      { id: 'schedule', session_type: 'box_session', workout_id: null },
       [session],
       { is_benchmark: false },
       1,

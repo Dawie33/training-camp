@@ -65,9 +65,6 @@ export class WorkoutSessionsService {
    * @returns La session créée
    */
   async create(userId: string, data: CreateWorkoutSessionDto): Promise<WorkoutSession> {
-    if (data.workout_id && data.personalized_workout_id) {
-      throw new BadRequestException('Une séance ne peut référencer qu’un seul workout')
-    }
     if (data.schedule_id && data.scheduled_activity_id) {
       throw new BadRequestException('Une séance ne peut référencer qu’un seul créneau')
     }
@@ -79,17 +76,10 @@ export class WorkoutSessionsService {
         const workout = await applyVisibility(trx('workouts').where({ id: data.workout_id }), { id: userId }).first()
         if (!workout) throw new NotFoundException('Workout non trouvé')
       }
-      if (data.personalized_workout_id) {
-        const workout = await trx('personalized_workouts')
-          .where({ id: data.personalized_workout_id, user_id: userId })
-          .first()
-        if (!workout) throw new NotFoundException('Workout personnalisé non trouvé')
-      }
       let schedule:
         | {
             id: string
             workout_id: string | null
-            personalized_workout_id: string | null
             completed_session_id: string | null
             session_type?: string
           }
@@ -100,13 +90,8 @@ export class WorkoutSessionsService {
           .forUpdate()
           .first()
         if (!schedule) throw new NotFoundException('Planification non trouvée')
-        const isUnboundBoxSession =
-          schedule.session_type === 'box_session' && !schedule.workout_id && !schedule.personalized_workout_id
-        if (
-          !isUnboundBoxSession &&
-          ((schedule.workout_id ?? undefined) !== data.workout_id ||
-            (schedule.personalized_workout_id ?? undefined) !== data.personalized_workout_id)
-        ) {
+        const isUnboundBoxSession = schedule.session_type === 'box_session' && !schedule.workout_id
+        if (!isUnboundBoxSession && (schedule.workout_id ?? undefined) !== data.workout_id) {
           throw new BadRequestException('La séance ne correspond pas au workout planifié')
         }
         if (schedule.session_type === 'rest')
@@ -131,7 +116,6 @@ export class WorkoutSessionsService {
         .insert({
           user_id: userId,
           workout_id: data.workout_id,
-          personalized_workout_id: data.personalized_workout_id,
           started_at: startedAt,
           completed_at: data.completed_at,
           notes: data.notes,

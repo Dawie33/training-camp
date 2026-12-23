@@ -33,18 +33,13 @@ export class WorkoutScheduleService {
     let queryBuilder = this.knex('user_workout_schedule')
       .select(
         'user_workout_schedule.*',
-        this.knex.raw(`COALESCE(workouts.name, personalized_workouts.plan_json->>'name') as workout_name`),
-        this.knex.raw(
-          `COALESCE(workouts.workout_type, personalized_workouts.plan_json->>'workout_type') as workout_type`
-        ),
-        this.knex.raw(`COALESCE(workouts.difficulty, personalized_workouts.plan_json->>'difficulty') as difficulty`),
-        this.knex.raw(`COALESCE(workouts.intensity, personalized_workouts.plan_json->>'intensity') as intensity`),
-        this.knex.raw(
-          `COALESCE(workouts.estimated_duration, CAST(NULLIF(personalized_workouts.plan_json->>'estimated_duration', '') AS INTEGER)) as estimated_duration`
-        )
+        'workouts.name as workout_name',
+        'workouts.workout_type',
+        'workouts.difficulty',
+        'workouts.intensity',
+        'workouts.estimated_duration'
       )
       .leftJoin('workouts', 'user_workout_schedule.workout_id', 'workouts.id')
-      .leftJoin('personalized_workouts', 'user_workout_schedule.personalized_workout_id', 'personalized_workouts.id')
       .where('user_workout_schedule.user_id', userId)
 
     if (start_date) {
@@ -105,18 +100,13 @@ export class WorkoutScheduleService {
     const schedule = await this.knex('user_workout_schedule')
       .select(
         'user_workout_schedule.*',
-        this.knex.raw(`COALESCE(workouts.name, personalized_workouts.plan_json->>'name') as workout_name`),
-        this.knex.raw(
-          `COALESCE(workouts.workout_type, personalized_workouts.plan_json->>'workout_type') as workout_type`
-        ),
-        this.knex.raw(`COALESCE(workouts.difficulty, personalized_workouts.plan_json->>'difficulty') as difficulty`),
-        this.knex.raw(`COALESCE(workouts.intensity, personalized_workouts.plan_json->>'intensity') as intensity`),
-        this.knex.raw(
-          `COALESCE(workouts.estimated_duration, CAST(NULLIF(personalized_workouts.plan_json->>'estimated_duration', '') AS INTEGER)) as estimated_duration`
-        )
+        'workouts.name as workout_name',
+        'workouts.workout_type',
+        'workouts.difficulty',
+        'workouts.intensity',
+        'workouts.estimated_duration'
       )
       .leftJoin('workouts', 'user_workout_schedule.workout_id', 'workouts.id')
-      .leftJoin('personalized_workouts', 'user_workout_schedule.personalized_workout_id', 'personalized_workouts.id')
       .where('user_workout_schedule.id', id)
       .where('user_workout_schedule.user_id', userId)
       .first()
@@ -139,18 +129,13 @@ export class WorkoutScheduleService {
     const schedule = await (transaction ?? this.knex)('user_workout_schedule')
       .select(
         'user_workout_schedule.*',
-        this.knex.raw(`COALESCE(workouts.name, personalized_workouts.plan_json->>'name') as workout_name`),
-        this.knex.raw(
-          `COALESCE(workouts.workout_type, personalized_workouts.plan_json->>'workout_type') as workout_type`
-        ),
-        this.knex.raw(`COALESCE(workouts.difficulty, personalized_workouts.plan_json->>'difficulty') as difficulty`),
-        this.knex.raw(`COALESCE(workouts.intensity, personalized_workouts.plan_json->>'intensity') as intensity`),
-        this.knex.raw(
-          `COALESCE(workouts.estimated_duration, CAST(NULLIF(personalized_workouts.plan_json->>'estimated_duration', '') AS INTEGER)) as estimated_duration`
-        )
+        'workouts.name as workout_name',
+        'workouts.workout_type',
+        'workouts.difficulty',
+        'workouts.intensity',
+        'workouts.estimated_duration'
       )
       .leftJoin('workouts', 'user_workout_schedule.workout_id', 'workouts.id')
-      .leftJoin('personalized_workouts', 'user_workout_schedule.personalized_workout_id', 'personalized_workouts.id')
       .where('user_workout_schedule.user_id', userId)
       .where('user_workout_schedule.scheduled_date', date)
       .first<ScheduleRow>()
@@ -170,8 +155,8 @@ export class WorkoutScheduleService {
     // « Repos » : marqueur sans workout, qui empêche le coach de générer une séance ce jour-là
     const isRestDay = data.session_type === 'rest'
 
-    if (!isBoxSession && !isRestDay && !data.workout_id && !data.personalized_workout_id) {
-      throw new BadRequestException('workout_id ou personalized_workout_id est requis')
+    if (!isBoxSession && !isRestDay && !data.workout_id) {
+      throw new BadRequestException('workout_id est requis')
     }
 
     let workoutName = isBoxSession ? 'Jour Box CrossFit' : 'Workout'
@@ -179,7 +164,7 @@ export class WorkoutScheduleService {
     let workoutDuration: number | undefined
 
     if (data.workout_id) {
-      // Vérifier si le workout standard existe
+      // Vérifier que le workout existe et est visible
       const workout = await applyVisibility(db('workouts').where('id', data.workout_id), { id: userId }).first()
       if (!workout) {
         throw new NotFoundException('Workout non trouvé')
@@ -187,18 +172,6 @@ export class WorkoutScheduleService {
       workoutName = workout.name
       workoutType = workout.workout_type
       workoutDuration = workout.estimated_duration
-    } else if (data.personalized_workout_id) {
-      // Vérifier si le workout personnalisé existe et appartient à l'utilisateur
-      const pw = await db('personalized_workouts')
-        .where('id', data.personalized_workout_id)
-        .where('user_id', userId)
-        .first()
-      if (!pw) {
-        throw new NotFoundException('Workout personnalisé non trouvé')
-      }
-      workoutName = pw.plan_json?.name || 'Workout Personnalisé'
-      workoutType = pw.plan_json?.workout_type
-      workoutDuration = pw.plan_json?.estimated_duration
     }
 
     // Vérifier qu'il n'y a pas déjà une planification pour cette date
@@ -217,7 +190,6 @@ export class WorkoutScheduleService {
         .insert({
           user_id: userId,
           workout_id: data.workout_id || null,
-          personalized_workout_id: data.personalized_workout_id || null,
           scheduled_date: data.scheduled_date,
           session_type: data.session_type || 'workout',
           location: data.location || null,
@@ -327,13 +299,11 @@ export class WorkoutScheduleService {
           .first()
         if (!session) throw new NotFoundException('Session non trouvée')
         const isUnboundBoxSession =
-          existing.session_type === 'box_session' && !existing.workout_id && !existing.personalized_workout_id
+          existing.session_type === 'box_session' && !existing.workout_id
         if (
           !session.completed_at ||
           existing.session_type === 'rest' ||
-          (!isUnboundBoxSession &&
-            ((session.workout_id ?? null) !== (existing.workout_id ?? null) ||
-              (session.personalized_workout_id ?? null) !== (existing.personalized_workout_id ?? null)))
+          (!isUnboundBoxSession && (session.workout_id ?? null) !== (existing.workout_id ?? null))
         ) {
           throw new BadRequestException('La séance terminée doit correspondre au workout planifié')
         }

@@ -170,18 +170,13 @@ export class ScheduledActivitiesService {
       let cfQuery = this.knex('user_workout_schedule')
         .select(
           'user_workout_schedule.*',
-          this.knex.raw(`COALESCE(workouts.name, personalized_workouts.plan_json->>'name') as workout_name`),
-          this.knex.raw(
-            `COALESCE(workouts.workout_type, personalized_workouts.plan_json->>'workout_type') as workout_type`
-          ),
-          this.knex.raw(`COALESCE(workouts.difficulty, personalized_workouts.plan_json->>'difficulty') as difficulty`),
-          this.knex.raw(`COALESCE(workouts.intensity, personalized_workouts.plan_json->>'intensity') as intensity`),
-          this.knex.raw(
-            `COALESCE(workouts.estimated_duration, CAST(NULLIF(personalized_workouts.plan_json->>'estimated_duration', '') AS INTEGER)) as estimated_duration`
-          )
+          'workouts.name as workout_name',
+          'workouts.workout_type',
+          'workouts.difficulty',
+          'workouts.intensity',
+          'workouts.estimated_duration'
         )
         .leftJoin('workouts', 'user_workout_schedule.workout_id', 'workouts.id')
-        .leftJoin('personalized_workouts', 'user_workout_schedule.personalized_workout_id', 'personalized_workouts.id')
         .where('user_workout_schedule.user_id', userId)
 
       if (start_date) cfQuery = cfQuery.where('user_workout_schedule.scheduled_date', '>=', start_date)
@@ -219,7 +214,6 @@ export class ScheduledActivitiesService {
           created_at: row.created_at,
           updated_at: row.updated_at,
           workout_id: row.workout_id,
-          personalized_workout_id: row.personalized_workout_id,
           session_type: row.session_type,
           workout_name: row.workout_name,
           workout_type: row.workout_type,
