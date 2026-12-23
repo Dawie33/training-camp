@@ -9,7 +9,6 @@ import { AlertCircle, Info, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ExerciseBadges } from './ExerciseDetailModal/ExerciseBadges'
-import { ExerciseImage } from './ExerciseDetailModal/ExerciseImage'
 import { ExerciseVideo } from './ExerciseDetailModal/ExerciseVideo'
 import { EquipmentList } from './ExerciseDetailModal/EquipmentList'
 
@@ -100,8 +99,6 @@ export function ExerciseDetailModal({ exerciseName, isOpen, onClose }: ExerciseD
                 <h3 className="text-3xl font-bold mb-3">{exercise.name}</h3>
                 <ExerciseBadges exercise={exercise} />
               </div>
-
-              <ExerciseImage imageUrl={exercise.image_url} alt={exercise.name} />
 
               {exercise.description && (
                 <div>

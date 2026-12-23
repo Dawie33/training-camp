@@ -33,10 +33,8 @@ const nextConfig: NextConfig = {
   },
   output: "standalone",
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-      { protocol: 'http', hostname: 'localhost' },
-    ],
+    // Aucune image à optimiser : désactive la route /_next/image et tout téléchargement externe.
+    unoptimized: true,
   },
   async headers() {
     return [
