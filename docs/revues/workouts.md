@@ -21,6 +21,8 @@ Le cas historique `blocks: "pas du json"` n'est plus accepté par `CreateWorkout
 | S4 | Corrigé : texte/référence limités à 5 000 caractères, nom à 100, rejet HTTP avant appel IA. |
 | S5 — lien de séance | Corrigé : DTO de complétion, UUID des créneaux, contrôle propriétaire, séance terminée et correspondance du workout. Les créneaux Box sans référence fixe restent compatibles. La création d'un créneau applique aussi la visibilité catalogue. |
 
+**Suivi — 23 décembre 2026 (#131) :** S5 (dates et pagination validées, 400 au lieu de 500), B5 (déjà corrigé : conflit de création en 409, tri limité à une liste) et M3 (prompts dans `prompts/wod-extraction.prompt.ts`, température 0,2) sont corrigés. Pour M4, voir la note en tête de document : le cache a été fiabilisé (PR #115), l'ordre des requêtes reste inchangé.
+
 **Restant, hors corrections importantes de cette reprise :** S5 (dates des paramètres de suggestion/recherche), B5 (conflit de création concurrente et whitelist de tri), M3 (prompts d'extraction), M4 (#32 : extraction/cache). M2 (doublon de suppression) était déjà corrigé. M5 reste un objectif de couverture exhaustive, pas un défaut bloquant : les tests ciblent les comportements corrigés.
 
 **Arbitrage produit non modifié :** un résultat benchmark continue de déterminer `sport_level`. Aucun reset arbitraire du niveau n'est fait quand la dernière mesure liée à une séance est supprimée. Les usages publics/catalogue et les anciens workouts personnalisés sont conservés ; #48 n'est pas implémentée.

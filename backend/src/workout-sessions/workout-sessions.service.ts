@@ -4,8 +4,9 @@ import { InjectConnection } from 'nest-knexjs'
 import { UserContextService } from 'src/user-context/user-context.service'
 import { WorkoutsService } from 'src/workouts/services/workouts.service'
 import { applyVisibility } from 'src/workouts/services/workout-visibility'
-import { CreateWorkoutSessionDto, UpdateWorkoutSessionDto, WorkoutSession } from './dto/session.dto'
+import { CreateWorkoutSessionDto, UpdateWorkoutSessionDto } from './dto/session.dto'
 import { SessionResults, SessionResultsSchema } from './schemas/session-results.schema'
+import type { WorkoutSession, WorkoutSessionListItem } from './types/workout-session.types'
 
 @Injectable()
 export class WorkoutSessionsService {
@@ -21,41 +22,19 @@ export class WorkoutSessionsService {
    * @param limit Nombre de sessions à récupérer
    * @returns Liste des sessions
    */
-  async findAll(userId: string, limit = 50, offset = 0): Promise<{ rows: WorkoutSession[]; count: number }> {
+  async findAll(userId: string, limit = 50, offset = 0): Promise<{ rows: WorkoutSessionListItem[]; count: number }> {
     const rows = await this.knex('workout_sessions')
       .select('workout_sessions.*', 'workouts.name as workout_name')
       .leftJoin('workouts', 'workout_sessions.workout_id', 'workouts.id')
       .where({ 'workout_sessions.user_id': userId })
       .orderBy('workout_sessions.started_at', 'desc')
       .orderBy('workout_sessions.id', 'desc')
-      .limit(Number(limit))
-      .offset(Number(offset))
+      .limit(limit)
+      .offset(offset)
 
     const countResult = await this.knex('workout_sessions').count('* as count').where({ user_id: userId }).first()
 
     return { rows, count: Number(countResult?.count) }
-  }
-
-  /**
-   * Récupère une session par son ID
-   * @param sessionId ID de la session
-   * @param userId ID de l'utilisateur (pour vérifier la propriété)
-   * @returns La session
-   */
-  async findOne(sessionId: string, userId: string): Promise<WorkoutSession | null> {
-    const session = await this.knex('workout_sessions').where({ id: sessionId, user_id: userId }).first()
-
-    return session || null
-  }
-
-  /**
-   * Récupère les sessions d'un workout spécifique pour un utilisateur
-   * @param workoutId ID du workout
-   * @param userId ID de l'utilisateur
-   * @returns Liste des sessions
-   */
-  async findByWorkout(workoutId: string, userId: string): Promise<WorkoutSession[]> {
-    return this.knex('workout_sessions').where({ workout_id: workoutId, user_id: userId }).orderBy('started_at', 'desc')
   }
 
   /**
@@ -166,9 +145,10 @@ export class WorkoutSessionsService {
       if (results !== undefined || data.completed_at !== undefined) await this.recordBenchmarkIfApplicable(trx, updated)
       return updated
     })
+    if (!session) return null
     this.userContextService.invalidateCache(userId)
 
-    return session || null
+    return session
   }
 
   /**

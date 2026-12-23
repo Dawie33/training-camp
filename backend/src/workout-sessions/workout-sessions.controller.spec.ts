@@ -73,8 +73,14 @@ describe('Workout HTTP validation', () => {
       .expect(400)
   })
 
-  it.each(['/workout-sessions/abc', '/workout-sessions/workout/abc'])('refuse un UUID invalide : %s', async path => {
-    await request(app.getHttpServer()).get(path).expect(400)
+  it('refuse un UUID invalide', async () => {
+    await request(app.getHttpServer()).delete('/workout-sessions/abc').expect(400)
+  })
+
+  it('accepte 2000 caractères de notes et refuse le suivant', async () => {
+    const post = (notes: string) => request(app.getHttpServer()).post('/workout-sessions').send({ notes })
+    await post('a'.repeat(2000)).expect(201)
+    await post('a'.repeat(2001)).expect(400)
   })
 
   it('accepte un PATCH partiel du benchmark', async () => {

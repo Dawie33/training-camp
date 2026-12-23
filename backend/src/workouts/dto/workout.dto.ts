@@ -5,13 +5,16 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator'
@@ -97,7 +100,7 @@ export class CreateWorkoutDto {
   @IsIn(['draft', 'published', 'archived'])
   status?: string
 
-  @IsString()
+  @IsISO8601({ strict: true })
   @IsOptional()
   scheduled_date?: string
 
@@ -194,14 +197,18 @@ export class GeneratePersonalizedWorkoutDto {
  */
 export class WorkoutQueryDto {
   @IsOptional()
-  @Type(() => String)
-  @IsString()
-  limit?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number
 
   @IsOptional()
-  @Type(() => String)
-  @IsString()
-  offset?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  offset?: number
 
   @IsOptional()
   @IsIn(['name', 'workout_type', 'difficulty', 'intensity', 'status', 'created_at'])
@@ -221,7 +228,7 @@ export class WorkoutQueryDto {
   status?: string
 
   @IsOptional()
-  @Type(() => String)
+  @IsISO8601({ strict: true })
   scheduled_date?: string
 
   @IsOptional()

@@ -29,8 +29,8 @@ export class WorkoutsService {
    */
   async findAll(
     {
-      limit = '20',
-      offset = '0',
+      limit = 20,
+      offset = 0,
       orderBy = 'created_at',
       orderDir = 'desc',
       search,
@@ -54,8 +54,8 @@ export class WorkoutsService {
     }
 
     const rows = await applyFilters(this.knex('workouts').select('*'))
-      .limit(Number(limit))
-      .offset(Number(offset))
+      .limit(limit)
+      .offset(offset)
       .orderBy(orderBy, orderDir)
 
     const countResult = await applyFilters(this.knex('workouts').count('* as count')).first()

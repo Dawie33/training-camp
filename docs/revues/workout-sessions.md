@@ -25,6 +25,8 @@ Les sections suivantes conservent les constats initiaux ; ce tableau distingue l
 
 **Migration à appliquer avant déploiement :** `20261117150000_link_benchmark_sessions.ts`. Le cycle réel PostgreSQL up/down reste bloqué sur cet hôte (daemon Docker absent). Les anciennes mesures sont conservées ; les doublons historiques sans `session_id` ne peuvent pas être réparés de manière certaine.
 
+**Suivi — 23 décembre 2026 (#130) :** S3, M2, M3 et M4 sont corrigés : notes limitées à 2 000 caractères, prompt extrait et testé dans `prompts/wod-analysis.prompt.ts`, dates à l'heure de Paris, types réels, routes `GET /:id` et `GET /workout/:workoutId` inutilisées supprimées. S2 est réglé par la suppression de `personalized_workouts` (#48). Il ne reste aucun point ouvert ; la ligne ci-dessous est conservée pour l'historique.
+
 **Restant :** S2 est partiellement traité (deux références refusées, log libre sans référence conservé ; pas de nouvelle contrainte sur les données historiques), S3 (limite des notes), M2 (extraction complète du prompt), M3 (nettoyage/types/code mort) et M4 (date affichée dans le fuseau du serveur). #32/#35 et #48 restent hors périmètre. Aucun retrait d'import de module n'a été nécessaire.
 
 **Validation :** 14 suites / 140 tests backend passent, dont `app.module.spec.ts` ; typechecks backend/frontend, lint frontend et lint backend modifié passent. Tests de date locale : 5 cas dans chacun des fuseaux Paris et UTC. Vérification du vrai client frontend sur 251 séances : trois pages de 100/100/51, total complet ; une page incohérente échoue explicitement. SQL `up/down` de la migration vérifié, exécution PostgreSQL non réalisée.

@@ -1,6 +1,16 @@
 import { Type } from 'class-transformer'
-import { IsISO8601, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, Min, ValidateIf } from 'class-validator'
-import type { SessionResults } from '../schemas/session-results.schema'
+import {
+  IsISO8601,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator'
 
 export class UpdateWorkoutSessionDto {
   @ValidateIf((_object, value) => value !== undefined)
@@ -9,6 +19,7 @@ export class UpdateWorkoutSessionDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string
 
   @ValidateIf((_object, value) => value !== undefined)
@@ -46,16 +57,4 @@ export class ListSessionsQueryDto {
   @Min(0)
   @Max(Number.MAX_SAFE_INTEGER)
   offset = 0
-}
-
-export class WorkoutSession {
-  id: string
-  workout_id?: string
-  user_id: string
-  started_at: string
-  completed_at?: string
-  notes?: string
-  results?: SessionResults
-  created_at: string
-  updated_at: string
 }

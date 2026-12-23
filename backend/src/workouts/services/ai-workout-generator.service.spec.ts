@@ -173,6 +173,17 @@ describe('AIWorkoutGeneratorService — WOD inconnu ou texte inexploitable', () 
     await expect(service.lookupWorkoutByName('Fran')).resolves.toHaveProperty('name', 'Barbell Complex + AMRAP')
   })
 
+  it('extraction : température basse, génération : température créative', async () => {
+    const { openai, createJsonCompletion } = mockOpenAI(exampleWorkoutJson())
+    const service = new AIWorkoutGeneratorService(openai, userContext)
+
+    await service.parseWorkoutText('AMRAP 20 : 5 pull-ups')
+    await service.lookupWorkoutByName('Fran')
+    await service.generateWorkout({ duration: 45 })
+
+    expect(createJsonCompletion.mock.calls.map(([call]) => call.temperature)).toEqual([0.2, 0.2, 0.8])
+  })
+
   it('parse de texte : réponse inexploitable → 400, réessayer ne servirait à rien', async () => {
     const openai = {
       createJsonCompletion: jest.fn().mockRejectedValue(new AIInvalidResponseException()),

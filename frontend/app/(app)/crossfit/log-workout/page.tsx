@@ -958,6 +958,7 @@ function LogWorkoutContent() {
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              maxLength={2000}
               placeholder="Comment s'est passé ton WOD ?"
               rows={3}
               className="w-full px-4 py-3 bg-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:border-primary/50 transition-all"

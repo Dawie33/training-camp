@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { AIInvalidResponseException } from '../../common/ai/ai-invalid-response.exception'
 import { OpenAIClientService } from '../../common/ai/openai-client.service'
 import { buildCrossFitSystemPrompt, buildCrossFitWorkoutPrompt } from '../prompts/crossfit-generator.prompt'
+import { buildWodLookupPrompt, buildWodTextPrompt } from '../prompts/wod-extraction.prompt'
 import { GeneratedWorkoutSchema, GeneratedWorkoutValidated } from '../schemas/workout.schema'
 import type { ActiveSkillContext } from 'src/user-context/types/user-context.types'
 import { UserContextService } from 'src/user-context/user-context.service'
@@ -15,6 +16,10 @@ export type GeneratedWorkout = GeneratedWorkoutValidated
 
 // Types de séance dont la structure ne prévoit pas de bloc skill_work
 const SKILL_FREE_WORKOUT_TYPES = ['core', 'conditioning', 'vo2max']
+
+// Une génération doit varier ; une extraction doit rester fidèle à la source
+const GENERATION_TEMPERATURE = 0.8
+const EXTRACTION_TEMPERATURE = 0.2
 
 // Réponse de l'IA quand elle ne connaît pas le WOD demandé (voir le prompt de lookupWorkoutByName)
 const UnknownWodSchema = z.object({ error: z.literal('UNKNOWN_WOD') })
@@ -45,7 +50,7 @@ export class AIWorkoutGeneratorService {
   ) {}
 
   /**
-   * Génère un workout CrossFit en utilisant l'IA GPT-4o
+   * Génère un workout CrossFit via l'IA
    * @param params Paramètres de génération
    * @returns Le workout généré au format JSON
    */
@@ -195,34 +200,15 @@ export class AIWorkoutGeneratorService {
    * @returns Le workout structuré au format JSON
    */
   async parseWorkoutText(text: string): Promise<GeneratedWorkout> {
-    const systemPrompt = `Tu es un expert CrossFit spécialisé dans l'extraction et la structuration de WODs depuis du texte brut.
-
-Ta mission est d'EXTRAIRE fidèlement le workout décrit dans le texte fourni, sans inventer d'exercices non mentionnés.
-${buildCrossFitSystemPrompt()}`
-
-    const userPrompt = `Extrait et structure ce WOD au format JSON :
-
----
-${text}
----
-
-IMPORTANT :
-- Extrait fidèlement les informations présentes dans le texte
-- Si une information manque (durée estimée, difficulté), infère-la de manière cohérente avec le contenu
-- Structure les exercices en sections (warmup si mentionné, metcon, etc.) selon la logique CrossFit
-- Retourne UNIQUEMENT le JSON structuré, sans texte avant ou après
-
-RÈGLE CRITIQUE — ROUNDS MULTIPLES AVEC CHARGES DIFFÉRENTES :
-Si le workout comporte plusieurs groupes de rounds avec des charges différentes (ex: "3 rounds de X kg, puis 2 rounds de Y kg, puis 1 round de Z kg"), tu dois créer UNE section séparée par groupe, chacune avec son propre champ "rounds" et ses propres charges dans le champ "weight" de chaque exercice. Ne fusionne JAMAIS plusieurs groupes de rounds en une seule section.
-
-Exemple : "3 rounds de 50 DU + 10 Deadlifts (100kg), 2 rounds de 50 DU + 10 Deadlifts (120kg), 1 round de 50 DU + 10 Deadlifts (140kg)" → 3 sections distinctes avec rounds: 3, rounds: 2, rounds: 1`
+    const { system, user } = buildWodTextPrompt(text)
 
     try {
       return await this.callOpenAI(
         'extraction de workout depuis un texte',
-        systemPrompt,
-        userPrompt,
-        GeneratedWorkoutSchema
+        system,
+        user,
+        GeneratedWorkoutSchema,
+        EXTRACTION_TEMPERATURE
       )
     } catch (error) {
       // Réponse inexploitable : le texte ne décrit sans doute pas un workout, réessayer n'y changerait rien
@@ -242,41 +228,13 @@ Exemple : "3 rounds de 50 DU + 10 Deadlifts (100kg), 2 rounds de 50 DU + 10 Dead
    * @throws BadRequestException si le WOD est inconnu (`UNKNOWN_WOD`) et qu'aucune référence n'est fournie
    */
   async lookupWorkoutByName(name: string, referenceData?: string): Promise<GeneratedWorkout> {
-    const systemPrompt = `Tu es un expert CrossFit avec une connaissance exhaustive des WODs officiels.
-Ta mission est de retrouver et structurer avec précision un WOD de référence connu.
-${buildCrossFitSystemPrompt()}`
-
-    let userPrompt: string
-
-    if (referenceData) {
-      userPrompt = `Voici les détails officiels du WOD "${name}" fournis par l'utilisateur :
-
-${referenceData}
-
-Structure ce WOD exactement tel que décrit ci-dessus. Respecte SCRUPULEUSEMENT les mouvements, répétitions et charges indiqués.
-
-IMPORTANT : Retourne UNIQUEMENT le JSON structuré, sans texte avant ou après`
-    } else {
-      userPrompt = `Retrouve le WOD officiel connu sous le nom : "${name}"
-
-Il peut s'agir de :
-- Un WOD CrossFit Open (ex: 18.1, 24.3, 11.4...)
-- Un benchmark officiel (Fran, Helen, Cindy, Diane, Murph, DT, Grace, Isabel, Karen...)
-- Un Hero WOD (Murph, DT, Badger, JT, Lumberjack 20...)
-- Un WOD de compétition connu
-
-Retrouve les détails EXACTS et OFFICIELS : mouvements, répétitions, charges (hommes/femmes si applicable), structure (AMRAP/For Time/EMOM...), time cap si applicable, scoring.
-IMPORTANT : Si tu n'es pas certain à 100% du contenu exact et officiel de ce WOD, ne l'invente pas. Retourne une erreur JSON : {"error": "UNKNOWN_WOD"}
-Note : ta connaissance s'arrête à début 2025, les Open récents (26.x) ne sont pas dans tes données.
-
-IMPORTANT : Retourne UNIQUEMENT le JSON structuré, sans texte avant ou après`
-    }
-
+    const { system, user } = buildWodLookupPrompt(name, referenceData)
     const result = await this.callOpenAI(
       'recherche de WOD',
-      systemPrompt,
-      userPrompt,
-      z.union([UnknownWodSchema, GeneratedWorkoutSchema])
+      system,
+      user,
+      z.union([UnknownWodSchema, GeneratedWorkoutSchema]),
+      EXTRACTION_TEMPERATURE
     )
 
     if ('error' in result) {
@@ -292,7 +250,8 @@ IMPORTANT : Retourne UNIQUEMENT le JSON structuré, sans texte avant ou après`
     purpose: string,
     systemPrompt: string,
     userPrompt: string,
-    schema: S
+    schema: S,
+    temperature = GENERATION_TEMPERATURE
   ): Promise<z.output<S>> {
     return this.openaiClientService.createJsonCompletion({
       purpose,
@@ -300,7 +259,7 @@ IMPORTANT : Retourne UNIQUEMENT le JSON structuré, sans texte avant ou après`
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-      temperature: 0.8,
+      temperature,
       maxOutputTokens: 4096,
       schema,
     })

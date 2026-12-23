@@ -33,24 +33,6 @@ export class WorkoutSessionsController {
     return this.sessionsService.findAll(userId, query.limit, query.offset)
   }
 
-  @Get(':id')
-  async findOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) sessionId: string) {
-    const userId = user.id
-    const session = await this.sessionsService.findOne(sessionId, userId)
-
-    if (!session) {
-      throw new NotFoundException('Session non trouvée')
-    }
-
-    return session
-  }
-
-  @Get('workout/:workoutId')
-  async findByWorkout(@CurrentUser() user: AuthenticatedUser, @Param('workoutId', ParseUUIDPipe) workoutId: string) {
-    const userId = user.id
-    return this.sessionsService.findByWorkout(workoutId, userId)
-  }
-
   @Post()
   async create(@CurrentUser() user: AuthenticatedUser, @Body() data: CreateWorkoutSessionDto) {
     const userId = user.id

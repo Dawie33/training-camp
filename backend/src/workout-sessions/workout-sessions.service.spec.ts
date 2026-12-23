@@ -176,8 +176,9 @@ describe('WorkoutSessionsService', () => {
   })
 
   it('ne modifie pas une séance étrangère', async () => {
-    const { service, queries } = await fixture([undefined])
+    const { service, queries, context } = await fixture([undefined])
     await expect(service.update('foreign', 'user', { notes: 'test' })).resolves.toBeNull()
+    expect(context.invalidateCache).not.toHaveBeenCalled()
     expect(queries[0].where).toHaveBeenCalledWith({ id: 'foreign', user_id: 'user' })
     expect(queries[0].update).not.toHaveBeenCalled()
   })
