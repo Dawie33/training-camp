@@ -1,0 +1,104 @@
+name: CI
+
+# Lancée sur chaque PR, puis sur main après une fusion
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Le workflow n'a besoin que de lire le code
+permissions:
+  contents: read
+
+# Un nouveau commit sur la même branche annule la vérification précédente
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualite:
+    name: Qualité
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # « !cancelled() » : chaque vérification tourne même si une autre échoue,
+      # pour voir toutes les erreurs en une seule fois
+      - name: Backend - lint
+        if: ${{ !cancelled() }}
+        run: npm --workspace backend run lint
+      - name: Backend - types
+        if: ${{ !cancelled() }}
+        run: npm --workspace backend run typecheck
+      - name: Backend - tests
+        if: ${{ !cancelled() }}
+        run: npm --workspace backend run test
+      - name: Backend - build
+        if: ${{ !cancelled() }}
+        run: npm --workspace backend run build
+
+      - name: Frontend - lint
+        if: ${{ !cancelled() }}
+        run: npm --workspace frontend run lint
+      - name: Frontend - types
+        if: ${{ !cancelled() }}
+        run: npm --workspace frontend run typecheck
+      # Les tests de dates doivent donner le même résultat dans les deux fuseaux
+      - name: Frontend - tests (Paris)
+        if: ${{ !cancelled() }}
+        run: npm --workspace frontend run test
+        env:
+          TZ: Europe/Paris
+      - name: Frontend - tests (UTC)
+        if: ${{ !cancelled() }}
+        run: npm --workspace frontend run test
+        env:
+          TZ: UTC
+      - name: Frontend - build
+        if: ${{ !cancelled() }}
+        run: npm --workspace frontend run build
+
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      # Base vide et jetable, dans la même version que docker-compose.yml
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: training_camp
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d training_camp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_HOST: localhost
+      DATABASE_PORT: 5432
+      DATABASE_NAME: training_camp
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Appliquer toutes les migrations
+        run: npm --workspace backend run db:migrate
+      - name: Tout annuler
+        run: npm --workspace backend run db:rollback -- --all
+      - name: Tout réappliquer
+        run: npm --workspace backend run db:migrate

@@ -21,10 +21,12 @@ npm --workspace backend run test                         # Jest (backend)
 npm --workspace backend run test:watch                   # Jest watch
 npm --workspace backend run test:cov                     # Couverture
 npm --workspace backend run test:e2e                     # Tests e2e
+npm --workspace frontend run test                        # Tests frontend (node:test, fichiers *.test.mts)
 
 # Qualité
 npm --workspace frontend run lint                        # ESLint frontend
 npm --workspace frontend run lint:fix                    # ESLint fix
+npm --workspace frontend run typecheck                   # Vérifier les types TS frontend
 npm --workspace backend run format                       # Prettier backend
 npm --workspace backend run build                        # Compiler le backend (SWC, sans vérification des types)
 npm --workspace backend run typecheck                    # Vérifier les types TS backend (tsc --noEmit)

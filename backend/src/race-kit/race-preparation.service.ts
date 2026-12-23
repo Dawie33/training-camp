@@ -21,7 +21,7 @@ export class RacePreparationService {
     return this.knex<RacePreparationRow>('race_preparations').where('user_id', userId)
   }
 
-  private serialize({ user_id, competition_date, ...preparation }: RacePreparationRow) {
+  private serialize({ user_id: _userId, competition_date, ...preparation }: RacePreparationRow) {
     return { ...preparation, competition_date: toDateOnly(competition_date) }
   }
 
