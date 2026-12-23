@@ -9,6 +9,5 @@ import { WorkoutSessionsService } from './workout-sessions.service'
   imports: [UserContextModule, WorkoutsModule],
   controllers: [WorkoutSessionsController],
   providers: [WorkoutSessionsService, WorkoutAnalysisService],
-  exports: [WorkoutSessionsService],
 })
 export class WorkoutSessionsModule {}

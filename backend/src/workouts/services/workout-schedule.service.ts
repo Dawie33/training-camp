@@ -28,7 +28,7 @@ export class WorkoutScheduleService {
    * @returns Liste des planifications avec les informations du workout
    */
   async findAllByUser(userId: string, query: ScheduleQueryDto) {
-    const { limit = '50', offset = '0', start_date, end_date, status, workout_id } = query
+    const { limit = 50, offset = 0, start_date, end_date, status, workout_id } = query
 
     let queryBuilder = this.knex('user_workout_schedule')
       .select(
@@ -59,8 +59,8 @@ export class WorkoutScheduleService {
     }
 
     const rows = await queryBuilder
-      .limit(Number(limit))
-      .offset(Number(offset))
+      .limit(limit)
+      .offset(offset)
       .orderBy('user_workout_schedule.scheduled_date', 'asc')
 
     // Count query

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer'
-import { IsDateString, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator'
+import { IsEnum, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
 
 /**
  * Données de création d'une planification de workout sur le calendrier.
@@ -10,7 +10,7 @@ export class CreateScheduleDto {
   workout_id?: string
 
   @IsNotEmpty()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   scheduled_date!: string // Format YYYY-MM-DD
 
   @IsOptional()
@@ -31,7 +31,7 @@ export class CreateScheduleDto {
  */
 export class UpdateScheduleDto {
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   scheduled_date?: string
 
   @IsOptional()
@@ -62,21 +62,25 @@ export class CompleteScheduleDto {
  */
 export class ScheduleQueryDto {
   @IsOptional()
-  @Type(() => String)
-  @IsString()
-  limit?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number
 
   @IsOptional()
-  @Type(() => String)
-  @IsString()
-  offset?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  offset?: number
 
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   start_date?: string
 
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   end_date?: string
 
   @IsOptional()

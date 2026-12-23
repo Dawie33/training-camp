@@ -73,4 +73,25 @@ describe('WorkoutAnalysisService', () => {
       updated_at: session.analysis_version,
     })
   })
+
+  const analysis = {
+    summary: 'Solide',
+    performance_level: 'average',
+    comparison: null,
+    strengths: [],
+    improvements: [],
+    next_steps: 'Continuer',
+  }
+
+  it('renvoie l’analyse déjà stockée sans rappeler l’IA', async () => {
+    const { service, ai } = await fixture([{ ...session, ai_analysis: analysis }])
+    await expect(service.analyzeSession('session', 'user')).resolves.toEqual(analysis)
+    expect(ai.createJsonCompletion).not.toHaveBeenCalled()
+  })
+
+  it('régénère une analyse stockée hors contrat', async () => {
+    const { service, ai } = await fixture([{ ...session, ai_analysis: { summary: 'Incomplète' } }, {}, [], 1])
+    await service.analyzeSession('session', 'user')
+    expect(ai.createJsonCompletion).toHaveBeenCalledTimes(1)
+  })
 })

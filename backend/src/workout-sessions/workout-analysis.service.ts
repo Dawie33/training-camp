@@ -5,8 +5,7 @@ import { OpenAIClientService } from 'src/common/ai/openai-client.service'
 import { UserContextService } from 'src/user-context/user-context.service'
 import { applyVisibility } from 'src/workouts/services/workout-visibility'
 import { WodAnalysis, WodAnalysisSchema } from './schemas/wod-analysis.schema'
-import type { SessionResults } from './schemas/session-results.schema'
-import { describeEffort, describeRx, describeScore } from './prompts/session-performance'
+import { AnalyzedSession, AnalyzedWorkout, buildWodAnalysisPrompt } from './prompts/wod-analysis.prompt'
 
 @Injectable()
 export class WorkoutAnalysisService {
@@ -23,23 +22,25 @@ export class WorkoutAnalysisService {
       .where({ id: sessionId, user_id: userId })
       .first()
 
-    if (!session) throw new NotFoundException('Session not found')
+    if (!session) throw new NotFoundException('Séance non trouvée')
 
     // Retourner l'analyse déjà stockée en DB si elle existe et qu'on ne force pas la régénération
     if (!force && session.ai_analysis) {
       const stored = typeof session.ai_analysis === 'string' ? JSON.parse(session.ai_analysis) : session.ai_analysis
-      return stored as WodAnalysis
+      const parsed = WodAnalysisSchema.safeParse(stored)
+      // Analyse stockée hors contrat : on la régénère plutôt que de casser l'affichage
+      if (parsed.success) return parsed.data
     }
 
     // 2. Récupérer le workout associé
-    let workout: Record<string, unknown> | null = null
+    let workout: AnalyzedWorkout | null = null
     if (session.workout_id) {
       workout = await applyVisibility(this.knex('workouts').where({ id: session.workout_id }), { id: userId }).first()
       if (!workout) throw new NotFoundException('Workout non trouvé')
     }
 
     // 3. Récupérer les sessions passées pour le même workout (pour comparaison)
-    const pastSessions: Record<string, unknown>[] = []
+    const pastSessions: AnalyzedSession[] = []
     if (session.workout_id) {
       const rows = await this.knex('workout_sessions')
         .where({ workout_id: session.workout_id, user_id: userId })
@@ -50,41 +51,10 @@ export class WorkoutAnalysisService {
       pastSessions.push(...rows)
     }
 
-    // 4. Construire le prompt
-    const results: SessionResults = session.results ?? {}
-    const workoutName = (workout?.name as string) ?? 'Workout inconnu'
-    const workoutType = (workout?.workout_type as string) ?? 'conditioning'
-
-    const scoreDescription = describeScore(results)
-    const pastPerfsDescription = this.buildPastPerfsDescription(pastSessions)
-    const workoutDescription = this.buildWorkoutDescription(workout)
-
-    const prompt = `Tu es un coach CrossFit expert. Analyse la performance suivante et donne un retour constructif et motivant.
-
-**Workout : ${workoutName}** (${workoutType})
-${workoutDescription}
-
-**Performance actuelle :**
-${scoreDescription}
-${describeEffort(results)}
-${session.notes ? `- Notes de l'athlète : "${session.notes}"` : ''}
-
-**Historique des performances sur ce workout :**
-${pastPerfsDescription}
-
-Réponds en JSON avec exactement cette structure :
-{
-  "summary": "Résumé concis de la performance en 1-2 phrases",
-  "performance_level": "pr | above_average | average | below_average | first_time",
-  "comparison": "Comparaison avec les perfs passées (null si première fois)",
-  "strengths": ["Point fort 1", "Point fort 2"],
-  "improvements": ["Axe d'amélioration 1", "Axe d'amélioration 2"],
-  "next_steps": "Conseil concret pour progresser sur ce workout"
-}`
-
+    // 4. Analyser la performance
     const analysis = await this.openaiClientService.createJsonCompletion({
       purpose: 'analyse de séance',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: buildWodAnalysisPrompt(session, workout, pastSessions) }],
       temperature: 0.7,
       maxOutputTokens: 800,
       schema: WodAnalysisSchema,
@@ -98,41 +68,5 @@ Réponds en JSON avec exactement cette structure :
     this.userContextService.invalidateCache(userId)
 
     return analysis
-  }
-
-  private buildPastPerfsDescription(sessions: Record<string, unknown>[]): string {
-    if (sessions.length === 0) return 'Première fois sur ce workout.'
-
-    const lines = sessions.map((s, i) => {
-      const r = (s.results as SessionResults) ?? {}
-      const date = new Date(s.started_at as string).toLocaleDateString('fr-FR')
-      const score = describeScore(r).replace(/\n/g, ', ').replace(/- /g, '')
-      const rx = describeRx(r)
-      return `${i + 1}. ${date} — ${score} (${rx})`
-    })
-
-    return lines.join('\n')
-  }
-
-  private buildWorkoutDescription(workout: Record<string, unknown> | null): string {
-    if (!workout) return ''
-    const blocks = workout.blocks as Record<string, unknown> | null
-    if (!blocks) return ''
-    const sections = blocks.sections as Array<Record<string, unknown>> | null
-    if (!sections?.length) return ''
-
-    const lines: string[] = []
-    for (const section of sections) {
-      lines.push(`- ${section.title ?? section.type}`)
-      const exercises = section.exercises as Array<Record<string, unknown>> | null
-      if (exercises?.length) {
-        for (const ex of exercises) {
-          const reps = ex.reps ? `${ex.reps} ` : ''
-          const weight = ex.weight ? ` @ ${ex.weight}` : ''
-          lines.push(`  • ${reps}${ex.name}${weight}`)
-        }
-      }
-    }
-    return lines.join('\n')
   }
 }

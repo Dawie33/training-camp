@@ -75,6 +75,29 @@ describe('WorkoutsController', () => {
       await request(app.getHttpServer()).get('/workouts').query({ orderBy: 'inconnu' }).expect(400)
       expect(workoutsService.findAll).not.toHaveBeenCalled()
     })
+
+    it.each([
+      { limit: 'abc' },
+      { limit: '0' },
+      { limit: '101' },
+      { offset: '-1' },
+      { scheduled_date: 'demain' },
+      { scheduled_date: '2026-02-31' },
+    ])('refuse %j avant la requête', async query => {
+      await request(app.getHttpServer()).get('/workouts').query(query).expect(400)
+      expect(workoutsService.findAll).not.toHaveBeenCalled()
+    })
+
+    it('convertit la pagination en nombres', async () => {
+      await request(app.getHttpServer())
+        .get('/workouts')
+        .query({ limit: '100', offset: '20', scheduled_date: '2026-12-23' })
+        .expect(200)
+      expect(workoutsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 100, offset: 20, scheduled_date: '2026-12-23' }),
+        expect.anything()
+      )
+    })
   })
 
   describe('POST /workouts', () => {
