@@ -20,6 +20,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { useWorkoutSearch } from './_hooks/useWorkoutSearch'
 
 const CONDITIONING_SECTION_TYPES: SectionType[] = [
   'metcon', 'amrap', 'emom', 'for_time', 'circuit', 'intervals', 'tabata', 'finisher'
@@ -184,11 +185,14 @@ function LogWorkoutContent() {
   const searchParams = useSearchParams()
   const scheduledActivityId = searchParams.get('scheduledActivityId')
 
-  const [workouts, setWorkouts] = useState<Workouts[]>([])
-  const [loadingWorkouts, setLoadingWorkouts] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedWorkout, setSelectedWorkout] = useState<Workouts | null>(null)
   const [showDropdown, setShowDropdown] = useState(false)
+  const {
+    workouts,
+    isLoading: loadingWorkouts,
+    hasError: searchFailed,
+  } = useWorkoutSearch(search, !selectedWorkout)
   const [exerciseEntries, setExerciseEntries] = useState<Record<number, ExerciseEntry>>({})
 
   const [timeMinutes, setTimeMinutes] = useState('')
@@ -214,21 +218,6 @@ function LogWorkoutContent() {
   const fitInputRef = useRef<HTMLInputElement>(null)
 
   const [isSaving, setIsSaving] = useState(false)
-
-  useEffect(() => {
-    const fetchWorkouts = async () => {
-      try {
-        setLoadingWorkouts(true)
-        const { rows } = await workoutsService.getAll({ limit: 100 })
-        setWorkouts(rows)
-      } catch {
-        toast.error('Erreur lors du chargement des workouts')
-      } finally {
-        setLoadingWorkouts(false)
-      }
-    }
-    fetchWorkouts()
-  }, [])
 
   useEffect(() => {
     const presetWorkoutId = searchParams.get('workoutId')
@@ -539,6 +528,8 @@ function LogWorkoutContent() {
               <div className="absolute z-50 mt-2 w-full max-h-60 overflow-y-auto bg-card border border-border rounded-lg shadow-lg">
                 {loadingWorkouts ? (
                   <div className="p-4 text-center text-muted-foreground">Chargement...</div>
+                ) : searchFailed ? (
+                  <div className="p-4 text-center text-destructive">Erreur lors du chargement des workouts</div>
                 ) : workouts.length === 0 ? (
                   <div className="p-4 text-center text-muted-foreground">Aucun workout trouvé</div>
                 ) : (
