@@ -192,7 +192,7 @@ function LogWorkoutContent() {
     workouts,
     isLoading: loadingWorkouts,
     hasError: searchFailed,
-  } = useWorkoutSearch(search, !selectedWorkout)
+  } = useWorkoutSearch(search, showDropdown && !selectedWorkout)
   const [exerciseEntries, setExerciseEntries] = useState<Record<number, ExerciseEntry>>({})
 
   const [timeMinutes, setTimeMinutes] = useState('')
